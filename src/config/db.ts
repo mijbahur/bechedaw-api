@@ -1,7 +1,7 @@
 import { MongoClient } from 'mongodb';
-import 'dotenv/config';
+import { env } from './env.ts';
 
-export const client = new MongoClient(process.env.MONGODB_URI as string);
+export const client = new MongoClient(env.MONGODB_URI);
 
 export async function connectToMongoDB() {
   try {

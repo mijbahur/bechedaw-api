@@ -6,7 +6,7 @@ Express + TypeScript + MongoDB backend for Bechedaw.com, a role-based community 
 - **Client repo:** TBD | **Live site:** TBD
 
 ## Current status
-This is an initial API scaffold. The categories and listings routes are wired, but their handlers are placeholders. Authentication, validation, database connection, payments, dashboards, and the other marketplace features are not implemented yet.
+The API includes Better Auth registration and sign-in with the admin plugin, plus category and listing route scaffolds. Most marketplace features are still being built.
 
 ## Module structure
 Domain modules live under `src/modules/` using plural names such as `categories` and `listings`. Each module uses matching `.model.ts`, `.route.ts`, `.controller.ts`, `.service.ts`, and `.repository.ts` files. The request flow is route -> controller -> service -> repository.
@@ -24,12 +24,23 @@ Role-based access (admin/user/seller), seller approval workflow, moderated listi
 ## Setup
 ```bash
 npm install
+```
+In PowerShell, copy the environment template:
+```powershell
+Copy-Item .env.example .env
+```
+Set `MONGODB_URI`, `BETTER_AUTH_URL` to the frontend's public origin, and the Google OAuth client credentials. Generate `BETTER_AUTH_SECRET` as a random value of at least 32 characters:
+```powershell
+node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))"
+```
+Then run the API:
+```powershell
 npm run dev
 ```
-The current package scripts do not include a seed script. Environment configuration is not implemented yet.
+For local development, register `http://localhost:3000/api/auth/callback/google` as the Google OAuth redirect URI. Email registration creates `user` accounts for buyers and `seller` accounts with `sellerStatus: "pending"` for sellers; Google signup creates a `user`. Public registration cannot create admins; provision admin accounts only through trusted administrative tooling.
 
 ## Docs
 See `docs/` (database design, API design, business rules).
 
 ## npm packages
-Runtime dependencies currently installed: `express`, `mongodb`. Development dependencies: `@types/express`, `@types/node`, `tsx`, `typescript`. Add packages here when they are actually adopted.
+Runtime dependencies include `@better-auth/mongo-adapter`, `better-auth`, `express`, and `mongodb`. Development dependencies include `@types/express`, `@types/node`, `tsx`, and `typescript`.
