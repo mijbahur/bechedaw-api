@@ -6,4 +6,9 @@ const getAllCategories = async (req: Request, res: Response) => {
     res.send({ data: categories });
 };
 
-export default { getAllCategories };
+const getPopularCategories = async (req: Request, res: Response) => {
+    const categories = await categoriesService.loadPopularCategories();
+    res.send({ data: categories });
+};
+
+export default { getAllCategories, getPopularCategories };

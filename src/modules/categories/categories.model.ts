@@ -12,6 +12,10 @@ export interface Category {
     updatedAt: string; // ISO date string
 }
 
+export type PopularCategory = Category & {
+    listingCount: number;
+};
+
 // What the client may send when creating a category
 export type CategoryInput = Pick<Category, "name" | "description" | "image"> & {
     isActive?: boolean;
