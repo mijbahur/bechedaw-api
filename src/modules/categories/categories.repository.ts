@@ -1,5 +1,17 @@
+import { ObjectId } from "mongodb";
 import { db } from "../../config/db.ts";
 import type { PopularCategory } from "./categories.model.ts";
+import { categoryCollection } from "./categories.model.ts";
+
+const findActiveById = (id: string) => {
+    if (!ObjectId.isValid(id)) {
+        return Promise.resolve(null);
+    }
+    return categoryCollection.findOne({
+        _id: new ObjectId(id),
+        isActive: true,
+    });
+};
 
 const loadPopularCategories = async (): Promise<PopularCategory[]> => {
     return db.collection("listings").aggregate<PopularCategory>([
@@ -32,4 +44,4 @@ const loadPopularCategories = async (): Promise<PopularCategory[]> => {
     ]).toArray();
 };
 
-export default { loadPopularCategories };
+export default { findActiveById, loadPopularCategories };

@@ -15,10 +15,15 @@ const sign = asyncHandler(async (req: Request, res: Response) => {
     throw ApiError.badRequest('kind must be document, listing, or profile.');
   }
 
-  const upload = uploadsService.signUpload(
-    getAuthenticatedUser(req).id,
-    kind,
-  );
+  const user = getAuthenticatedUser(req);
+  if (
+    kind === 'listing' &&
+    (user.role !== 'seller' || user.sellerStatus !== 'approved')
+  ) {
+    throw ApiError.forbidden('Approved seller access is required.');
+  }
+
+  const upload = uploadsService.signUpload(user.id, kind);
   res.json({ data: upload });
 });
 

@@ -83,3 +83,12 @@ export const requireAuth: RequestHandler = asyncHandler(async (req, _res, next) 
   };
   next();
 });
+
+export const requireApprovedSeller: RequestHandler = (req, _res, next) => {
+  const user = getAuthenticatedUser(req);
+  if (user.role !== 'seller' || user.sellerStatus !== 'approved') {
+    next(ApiError.forbidden('Approved seller access is required.'));
+    return;
+  }
+  next();
+};

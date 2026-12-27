@@ -29,7 +29,7 @@ function getCloudinaryCredentials() {
     throw new ApiError(
       500,
       'INTERNAL',
-      'Document upload is not configured on the server.',
+      'Cloudinary uploads are not configured on the server.',
     );
   }
 
@@ -171,4 +171,91 @@ export async function verifyPrivateDocument(
   }
 
   return validatedDocument;
+}
+
+export async function verifyListingImages(
+  userId: string,
+  images: { url: string; publicId: string }[],
+) {
+  const { cloudName, apiKey, apiSecret, folder: rootFolder } =
+    getCloudinaryCredentials();
+  const userUploadKey = getUserUploadKey(userId);
+  const expectedFolder = `${rootFolder}/listing/${userUploadKey}`;
+
+  for (const image of images) {
+    let url: URL;
+    try {
+      url = new URL(image.url);
+    } catch {
+      throw ApiError.badRequest('An uploaded listing image URL is invalid.');
+    }
+
+    if (
+      !image.publicId.startsWith(`${expectedFolder}/${userUploadKey}_`) ||
+      url.protocol !== 'https:' ||
+      url.hostname !== 'res.cloudinary.com' ||
+      !url.pathname.startsWith(`/${cloudName}/image/upload/`)
+    ) {
+      throw ApiError.badRequest(
+        'Upload listing images using the provided upload signature.',
+      );
+    }
+  }
+
+  const endpoint = new URL(
+    `https://api.cloudinary.com/v1_1/${cloudName}/resources/image/upload`,
+  );
+  for (const image of images) {
+    endpoint.searchParams.append('public_ids[]', image.publicId);
+  }
+
+  const response = await fetch(endpoint, {
+    headers: {
+      authorization: `Basic ${Buffer.from(`${apiKey}:${apiSecret}`).toString('base64')}`,
+    },
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (response.status === 404 || response.status === 400) {
+    throw ApiError.badRequest('One or more listing images could not be found.');
+  }
+  if (!response.ok) {
+    throw new ApiError(500, 'INTERNAL', 'Could not verify the listing images.');
+  }
+
+  const result: unknown = await response.json();
+  if (
+    typeof result !== 'object' ||
+    result === null ||
+    !('resources' in result) ||
+    !Array.isArray(result.resources) ||
+    result.resources.length !== images.length
+  ) {
+    throw ApiError.badRequest('One or more listing images could not be found.');
+  }
+
+  for (const image of images) {
+    const asset = result.resources.find(
+      (resource: unknown) =>
+        typeof resource === 'object' &&
+        resource !== null &&
+        'public_id' in resource &&
+        resource.public_id === image.publicId,
+    );
+    if (
+      typeof asset !== 'object' ||
+      asset === null ||
+      !('resource_type' in asset) ||
+      asset.resource_type !== 'image' ||
+      !('type' in asset) ||
+      asset.type !== 'upload' ||
+      !('secure_url' in asset) ||
+      asset.secure_url !== image.url
+    ) {
+      throw ApiError.badRequest(
+        'One or more listing images are invalid or do not belong to your account.',
+      );
+    }
+  }
+
+  return images;
 }
