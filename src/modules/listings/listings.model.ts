@@ -10,6 +10,16 @@ export const listingConditions = [
 
 export type ListingCondition = (typeof listingConditions)[number];
 
+export const listingStatuses = [
+  'pending',
+  'approved',
+  'rejected',
+  'sold',
+  'suspended',
+] as const;
+
+export type ListingStatus = (typeof listingStatuses)[number];
+
 export type ListingImage = {
   url: string;
   publicId: string;
@@ -25,7 +35,7 @@ export type Listing = {
   condition: ListingCondition;
   location: string;
   sellerId: string;
-  status: 'pending' | 'approved' | 'rejected' | 'sold' | 'suspended';
+  status: ListingStatus;
   isFeatured: boolean;
   views: number;
   createdAt: Date;
@@ -99,6 +109,41 @@ export type ListingsPage = {
     total: number;
     totalPages: number;
   };
+};
+
+export type SellerListing = {
+  id: string;
+  title: string;
+  image: string | null;
+  categoryName: string;
+  condition: ListingCondition;
+  price: number;
+  status: ListingStatus;
+  views: number;
+  createdAt: Date;
+  isDeleted: boolean;
+};
+
+export type SellerListingsPage = {
+  data: SellerListing[];
+  pagination: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
+};
+
+export type SellerListingDetails = {
+  id: string;
+  title: string;
+  description: string;
+  images: ListingImage[];
+  price: number;
+  categoryId: string;
+  condition: ListingCondition;
+  location: string;
+  status: ListingStatus;
 };
 
 export const listingCollection = db.collection<Listing>('listings');

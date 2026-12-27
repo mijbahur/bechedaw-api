@@ -66,10 +66,11 @@ an admin-signed URL when reviewed.
 ## Approved seller (S) — pending/rejected/suspended sellers get 403
 | Method | Path | Notes |
 |---|---|---|
-| GET | `/seller/listings` | Own listings, all statuses except hard-deleted; `?status=` |
+| GET | `/seller/listings` | Own listings only (seller ID comes from auth); all statuses except hard-deleted; filters: `status, page, limit` (default 12, max 50) |
+| GET | `/seller/listings/:id` | Own listing details only; seller ID comes from auth |
 | POST | `/listings` | Creates as `pending` |
-| PATCH | `/listings/:id` | Own only. Rules in BUSINESS_RULES (edit lock) |
-| DELETE | `/listings/:id` | Own only. Hard or soft delete per rules |
+| PATCH | `/seller/listings/:id` | Own only. Rules in BUSINESS_RULES (edit lock) |
+| DELETE | `/seller/listings/:id` | Own only. Blocked for confirmed/shipped orders; hard or soft delete per rules |
 | GET | `/seller/sales` | Orders received; filters `status, paymentStatus` |
 | PATCH | `/orders/:id/ship` | Seller of that order, only from `confirmed` |
 | GET | `/seller/payments` | Payments for own sales |

@@ -10,7 +10,16 @@ import {
   type ListingSort,
   type ListingsPage,
   type PublicListingDetails,
+  type ListingStatus,
+  type SellerListingsPage,
 } from './listings.model.ts';
+
+type ListingOrderRecord = {
+  listingId: ObjectId | string;
+  status: string;
+};
+
+const orderCollection = db.collection<ListingOrderRecord>('orders');
 
 type SellerRecord = {
   _id: ObjectId | string;
@@ -183,4 +192,157 @@ const findMany = async (
   };
 };
 
-export default { create, findApprovedById, findMany };
+const findForSeller = async (
+  sellerId: string,
+  filters: { status?: ListingStatus; page: number; limit: number },
+): Promise<SellerListingsPage> => {
+  const query: Filter<Listing> = { sellerId };
+  if (filters.status) {
+    query.status = filters.status;
+  }
+
+  const [total, listings] = await Promise.all([
+    listingCollection.countDocuments(query),
+    listingCollection
+      .find(query)
+      .sort({ createdAt: -1 })
+      .skip((filters.page - 1) * filters.limit)
+      .limit(filters.limit)
+      .toArray(),
+  ]);
+  const categories = await categoryCollection
+    .find({ _id: { $in: listings.map((listing) => listing.categoryId) } })
+    .toArray();
+  const categoryNames = new Map(
+    categories.map((category) => [category._id?.toHexString(), category.name]),
+  );
+
+  const data = listings.map((listing) => {
+    const id = listing._id?.toHexString();
+    const categoryName = categoryNames.get(listing.categoryId.toHexString());
+    if (!id || !categoryName) {
+      throw new ApiError(
+        500,
+        'INTERNAL',
+        'Listing details are incomplete in the database.',
+      );
+    }
+    return {
+      id,
+      title: listing.title,
+      image: listing.images[0]?.url ?? null,
+      categoryName,
+      condition: listing.condition,
+      price: listing.price,
+      status: listing.status,
+      views: listing.views ?? 0,
+      createdAt: listing.createdAt,
+      isDeleted: Boolean(listing.deletedAt),
+    };
+  });
+
+  return {
+    data,
+    pagination: {
+      page: filters.page,
+      limit: filters.limit,
+      total,
+      totalPages: Math.ceil(total / filters.limit),
+    },
+  };
+};
+
+const findOwnedById = (sellerId: string, id: string) =>
+  listingCollection.findOne({
+    _id: new ObjectId(id),
+    sellerId,
+  });
+
+const updateOwnedById = async (
+  sellerId: string,
+  id: string,
+  expectedStatus: ListingStatus,
+  input: Pick<
+    Listing,
+    | 'title'
+    | 'description'
+    | 'images'
+    | 'price'
+    | 'categoryId'
+    | 'condition'
+    | 'location'
+    | 'status'
+    | 'updatedAt'
+  >,
+) => {
+  const result = await listingCollection.updateOne(
+    {
+      _id: new ObjectId(id),
+      sellerId,
+      status: expectedStatus,
+      deletedAt: null,
+    },
+    { $set: input },
+  );
+  return result.matchedCount > 0;
+};
+
+const hasListingOrders = async (id: string) =>
+  Boolean(
+    await orderCollection.findOne({
+      listingId: { $in: [new ObjectId(id), id] },
+    }),
+  );
+
+const hasBlockingListingOrders = async (id: string) =>
+  Boolean(
+    await orderCollection.findOne({
+      listingId: { $in: [new ObjectId(id), id] },
+      status: { $in: ['confirmed', 'shipped'] },
+    }),
+  );
+
+const hardDeleteOwnedById = async (
+  sellerId: string,
+  id: string,
+  expectedStatus: ListingStatus,
+) => {
+  const result = await listingCollection.deleteOne({
+    _id: new ObjectId(id),
+    sellerId,
+    status: expectedStatus,
+    deletedAt: null,
+  });
+  return result.deletedCount > 0;
+};
+
+const softDeleteOwnedById = async (
+  sellerId: string,
+  id: string,
+  expectedStatus: ListingStatus,
+  deletedAt: Date,
+) => {
+  const result = await listingCollection.updateOne(
+    {
+      _id: new ObjectId(id),
+      sellerId,
+      status: expectedStatus,
+      deletedAt: null,
+    },
+    { $set: { deletedAt, updatedAt: deletedAt } },
+  );
+  return result.matchedCount > 0;
+};
+
+export default {
+  create,
+  findApprovedById,
+  findMany,
+  findForSeller,
+  findOwnedById,
+  updateOwnedById,
+  hasListingOrders,
+  hasBlockingListingOrders,
+  hardDeleteOwnedById,
+  softDeleteOwnedById,
+};

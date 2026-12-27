@@ -10,6 +10,8 @@ import {
     type ListingImage,
     type ListingSearchFilters,
     type ListingSort,
+    listingStatuses,
+    type ListingStatus,
 } from './listings.model.ts';
 import listingsService from './listings.service.ts';
 
@@ -29,6 +31,10 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function isListingCondition(value: unknown): value is ListingCondition {
     return listingConditions.some((condition) => condition === value);
+}
+
+function isListingStatus(value: string): value is ListingStatus {
+    return listingStatuses.some((status) => status === value);
 }
 
 function readInteger(
@@ -206,4 +212,77 @@ const getListingById = asyncHandler(async (req: Request, res: Response) => {
     res.json({ data: listing });
 });
 
-export default { createListing, getAllListings, getListingById };
+const getSellerListings = asyncHandler(async (req: Request, res: Response) => {
+    const status = readQueryString(req.query.status, 'status');
+    if (status && !isListingStatus(status)) {
+        throw ApiError.badRequest('Choose a valid listing status.');
+    }
+
+    const listings = await listingsService.getSellerListings(
+        getAuthenticatedUser(req),
+        {
+            ...(status && isListingStatus(status) ? { status } : {}),
+            page: readInteger(
+                readQueryString(req.query.page, 'page'),
+                'page',
+                1,
+                1,
+            ),
+            limit: readInteger(
+                readQueryString(req.query.limit, 'limit'),
+                'limit',
+                12,
+                1,
+                50,
+            ),
+        },
+    );
+    res.json(listings);
+});
+
+const getSellerListingById = asyncHandler(async (req: Request, res: Response) => {
+    const id = req.params.id;
+    if (typeof id !== 'string') {
+        throw ApiError.notFound('Listing not found.');
+    }
+    const listing = await listingsService.getSellerListingById(
+        getAuthenticatedUser(req),
+        id,
+    );
+    res.json({ data: listing });
+});
+
+const updateSellerListing = asyncHandler(async (req: Request, res: Response) => {
+    const id = req.params.id;
+    if (typeof id !== 'string') {
+        throw ApiError.notFound('Listing not found.');
+    }
+    const listing = await listingsService.updateSellerListing(
+        getAuthenticatedUser(req),
+        id,
+        parseListingInput(req.body),
+    );
+    res.json({ data: listing });
+});
+
+const deleteSellerListing = asyncHandler(async (req: Request, res: Response) => {
+    const id = req.params.id;
+    if (typeof id !== 'string') {
+        throw ApiError.notFound('Listing not found.');
+    }
+    const result = await listingsService.deleteSellerListing(
+        getAuthenticatedUser(req),
+        id,
+    );
+    res.json({ data: result });
+});
+
+export default {
+    createListing,
+    getAllListings,
+    getListingById,
+    getSellerListings,
+    getSellerListingById,
+    updateSellerListing,
+    deleteSellerListing,
+};
