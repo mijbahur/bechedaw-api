@@ -5,6 +5,7 @@ import listingsController from './listings.controller.ts';
 export const listingsRouter = express.Router();
 
 listingsRouter.get('/', listingsController.getAllListings);
+listingsRouter.get('/:id', listingsController.getListingById);
 listingsRouter.post(
   '/',
   requireAuth,

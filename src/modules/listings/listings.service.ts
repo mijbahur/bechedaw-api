@@ -3,8 +3,27 @@ import { verifyListingImages } from '../../config/cloudinary.ts';
 import type { AuthenticatedUser } from '../../middleware/require-auth.ts';
 import { ApiError } from '../../shared/api-error.ts';
 import categoriesRepository from '../categories/categories.repository.ts';
-import type { CreateListingInput, Listing } from './listings.model.ts';
+import type {
+  CreateListingInput,
+  Listing,
+  ListingSearchFilters,
+  PublicListingDetails,
+} from './listings.model.ts';
 import repository from './listings.repository.ts';
+
+const getListingById = async (id: string): Promise<PublicListingDetails> => {
+  if (!ObjectId.isValid(id)) {
+    throw ApiError.notFound('Listing not found.');
+  }
+  const listing = await repository.findApprovedById(id);
+  if (!listing) {
+    throw ApiError.notFound('Listing not found.');
+  }
+  return listing;
+};
+
+const getListings = (filters: ListingSearchFilters) =>
+  repository.findMany(filters);
 
 const createListing = async (
   user: AuthenticatedUser,
@@ -40,4 +59,4 @@ const createListing = async (
   return repository.create(listing);
 };
 
-export default { createListing };
+export default { createListing, getListingById, getListings };

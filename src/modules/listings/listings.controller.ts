@@ -8,11 +8,19 @@ import {
     type CreateListingInput,
     type ListingCondition,
     type ListingImage,
+    type ListingSearchFilters,
+    type ListingSort,
 } from './listings.model.ts';
 import listingsService from './listings.service.ts';
 
-const getAllListings = async (req: Request, res: Response) => {
-    res.send('Hello from the listings controller!');
+function readQueryString(value: unknown, name: string) {
+    if (value === undefined) {
+        return undefined;
+    }
+    if (typeof value !== 'string') {
+        throw ApiError.badRequest(`${name} must be a single string value.`);
+    }
+    return value.trim() || undefined;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -22,6 +30,96 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 function isListingCondition(value: unknown): value is ListingCondition {
     return listingConditions.some((condition) => condition === value);
 }
+
+function readInteger(
+    value: string | undefined,
+    name: string,
+    defaultValue: number,
+    minimum: number,
+    maximum?: number,
+) {
+    if (value === undefined) {
+        return defaultValue;
+    }
+    if (!/^\d+$/.test(value)) {
+        throw ApiError.badRequest(`${name} must be a whole number.`);
+    }
+    const number = Number(value);
+    if (
+        !Number.isSafeInteger(number) ||
+        number < minimum ||
+        (maximum !== undefined && number > maximum)
+    ) {
+        throw ApiError.badRequest(`${name} is outside the allowed range.`);
+    }
+    return number;
+}
+
+function isListingSort(value: string | undefined): value is ListingSort {
+    return (
+        value === 'newest' ||
+        value === 'price_asc' ||
+        value === 'price_desc' ||
+        value === 'popular'
+    );
+}
+
+function parseSearchFilters(query: Request['query']): ListingSearchFilters {
+    const q = readQueryString(query.q, 'q');
+    const category = readQueryString(query.category, 'category');
+    const location = readQueryString(query.location, 'location');
+    const condition = readQueryString(query.condition, 'condition');
+    const sortValue = readQueryString(query.sort, 'sort');
+    const minPriceValue = readQueryString(query.minPrice, 'minPrice');
+    const maxPriceValue = readQueryString(query.maxPrice, 'maxPrice');
+    const pageValue = readQueryString(query.page, 'page');
+    const limitValue = readQueryString(query.limit, 'limit');
+
+    if (q && q.length > 100) {
+        throw ApiError.badRequest('Search text cannot exceed 100 characters.');
+    }
+    if (condition && !isListingCondition(condition)) {
+        throw ApiError.badRequest('Choose a valid listing condition.');
+    }
+    if (sortValue && !isListingSort(sortValue)) {
+        throw ApiError.badRequest('Choose a valid listing sort order.');
+    }
+
+    const minPrice =
+        minPriceValue === undefined
+            ? undefined
+            : readInteger(minPriceValue, 'minPrice', 0, 0);
+    const maxPrice =
+        maxPriceValue === undefined
+            ? undefined
+            : readInteger(maxPriceValue, 'maxPrice', 0, 0);
+    if (
+        minPrice !== undefined &&
+        maxPrice !== undefined &&
+        minPrice > maxPrice
+    ) {
+        throw ApiError.badRequest('minPrice cannot be greater than maxPrice.');
+    }
+
+    return {
+        ...(q ? { q } : {}),
+        ...(category ? { category } : {}),
+        ...(minPrice === undefined ? {} : { minPrice }),
+        ...(maxPrice === undefined ? {} : { maxPrice }),
+        ...(condition && isListingCondition(condition) ? { condition } : {}),
+        ...(location ? { location } : {}),
+        sort: sortValue && isListingSort(sortValue) ? sortValue : 'newest',
+        page: readInteger(pageValue, 'page', 1, 1),
+        limit: readInteger(limitValue, 'limit', 12, 1, 50),
+    };
+}
+
+const getAllListings = asyncHandler(async (req: Request, res: Response) => {
+    const listings = await listingsService.getListings(
+        parseSearchFilters(req.query),
+    );
+    res.json(listings);
+});
 
 function parseListingInput(body: unknown): CreateListingInput {
     if (
@@ -99,4 +197,13 @@ const createListing = asyncHandler(async (req: Request, res: Response) => {
     res.status(201).json({ data: listing });
 });
 
-export default { createListing, getAllListings };
+const getListingById = asyncHandler(async (req: Request, res: Response) => {
+    const id = req.params.id;
+    if (typeof id !== 'string') {
+        throw ApiError.notFound('Listing not found.');
+    }
+    const listing = await listingsService.getListingById(id);
+    res.json({ data: listing });
+});
+
+export default { createListing, getAllListings, getListingById };
