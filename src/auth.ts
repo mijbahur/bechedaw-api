@@ -1,7 +1,7 @@
 import { mongodbAdapter } from '@better-auth/mongo-adapter';
 import { betterAuth } from 'better-auth';
 import { APIError, createAuthMiddleware } from 'better-auth/api';
-import { admin } from 'better-auth/plugins';
+import { admin, jwt } from 'better-auth/plugins';
 import { createAccessControl } from 'better-auth/plugins/access';
 import {
   adminAc,
@@ -53,6 +53,7 @@ export const auth = betterAuth({
       ac: accessControl,
       roles,
     }),
+    jwt(),
   ],
   socialProviders: {
     google: {

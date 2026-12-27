@@ -35,8 +35,15 @@ The web app proxies `/api/*` to the API via a Next.js rewrite, so the browser se
 | GET | `/notifications` | `?unread=true`, paginated |
 | PATCH | `/notifications/:id/read`, `/notifications/read-all` | |
 | POST | `/uploads/sign` | Body `{ kind: "listing"\|"profile"\|"document" }` -> signed Cloudinary params. Document kind is private |
-| POST | `/seller-applications` | Role user, or role seller with status pending/rejected and no pending application |
-| GET | `/seller-applications/me` | Latest application + status |
+| POST | `/seller-applications` | Body `{ businessName, businessDescription, nidOrDocument: { url, publicId } }`. Business name 1-100 chars, description 1-1000. Role user, or role seller with status pending/rejected and no pending application |
+| GET | `/seller-applications/me` | Latest application + status as `{ data: application \| null }` |
+
+For `POST /uploads/sign` with `{ kind: "document" }`, `data` contains
+`{ cloudName, apiKey, timestamp, signature, folder, publicId, type:
+"authenticated", resourceType: "raw" }`. Upload the file to Cloudinary's
+`raw/upload` endpoint using those signed values. Store the returned `secure_url`
+and `public_id` in `nidOrDocument`; document access remains private and must use
+an admin-signed URL when reviewed.
 
 ## Buyer (B)
 | Method | Path | Notes |

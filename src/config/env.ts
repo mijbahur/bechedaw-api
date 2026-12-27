@@ -19,5 +19,9 @@ export const env = {
   BETTER_AUTH_URL: required('BETTER_AUTH_URL'),
   GOOGLE_CLIENT_ID: required('GOOGLE_CLIENT_ID'),
   GOOGLE_CLIENT_SECRET: required('GOOGLE_CLIENT_SECRET'),
+  CLOUDINARY_CLOUD_NAME: process.env.CLOUDINARY_CLOUD_NAME?.trim() ?? '',
+  CLOUDINARY_API_KEY: process.env.CLOUDINARY_API_KEY?.trim() ?? '',
+  CLOUDINARY_API_SECRET: process.env.CLOUDINARY_API_SECRET?.trim() ?? '',
+  CLOUDINARY_FOLDER: process.env.CLOUDINARY_FOLDER?.trim() || 'bechedaw',
   PORT: port,
 };
