@@ -48,7 +48,7 @@ an admin-signed URL when reviewed.
 ## Buyer (B)
 | Method | Path | Notes |
 |---|---|---|
-| POST | `/orders` | Body `{ listingId, shippingAddress }`. Server reads price from DB; listing must be approved and not own |
+| POST | `/orders` | Body `{ listingId, shippingAddress }` -> `201 { data: { id, orderNumber } }`. Server reads price from DB; listing must be approved and not own |
 | GET | `/orders/my` | Buyer's orders (also powers seller "My Purchases"). Filters: `status` |
 | GET | `/orders/:id` | Buyer, that order's seller, or admin |
 | PATCH | `/orders/:id/cancel` | Only while `unpaid` and `pending` |

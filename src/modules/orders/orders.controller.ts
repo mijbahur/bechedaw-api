@@ -2,8 +2,17 @@ import type { Request, Response } from 'express';
 import { getAuthenticatedUser } from '../../middleware/require-auth.ts';
 import { ApiError } from '../../shared/api-error.ts';
 import { asyncHandler } from '../../shared/async-handler.ts';
-import { orderStatuses, type OrderStatus } from './orders.model.ts';
+import {
+  orderStatuses,
+  type CreateOrderInput,
+  type OrderShippingAddress,
+  type OrderStatus,
+} from './orders.model.ts';
 import ordersService from './orders.service.ts';
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
 
 function isOrderStatus(value: string): value is OrderStatus {
   return orderStatuses.some((status) => status === value);
@@ -19,12 +28,55 @@ function readStatus(value: unknown): OrderStatus | undefined {
   return value;
 }
 
+function readAddressField(
+  value: unknown,
+  name: keyof OrderShippingAddress,
+  maxLength: number,
+): string {
+  if (typeof value !== 'string') {
+    throw ApiError.badRequest(`Enter a valid shipping ${name}.`);
+  }
+  const field = value.trim();
+  if (!field || field.length > maxLength) {
+    throw ApiError.badRequest(`Enter a valid shipping ${name}.`);
+  }
+  return field;
+}
+
+function readCreateOrderInput(value: unknown): CreateOrderInput {
+  if (!isRecord(value) || typeof value.listingId !== 'string') {
+    throw ApiError.badRequest('Choose a valid listing and shipping address.');
+  }
+  const address = value.shippingAddress;
+  if (!isRecord(address)) {
+    throw ApiError.badRequest('Enter a valid shipping address.');
+  }
+
+  return {
+    listingId: value.listingId.trim(),
+    shippingAddress: {
+      name: readAddressField(address.name, 'name', 100),
+      phone: readAddressField(address.phone, 'phone', 30),
+      address: readAddressField(address.address, 'address', 300),
+      city: readAddressField(address.city, 'city', 100),
+    },
+  };
+}
+
 const getMyOrders = asyncHandler(async (req: Request, res: Response) => {
   const orders = await ordersService.getMyOrders(
     getAuthenticatedUser(req),
     readStatus(req.query.status),
   );
   res.json({ data: orders });
+});
+
+const createOrder = asyncHandler(async (req: Request, res: Response) => {
+  const order = await ordersService.createOrder(
+    getAuthenticatedUser(req),
+    readCreateOrderInput(req.body),
+  );
+  res.status(201).json({ data: order });
 });
 
 const getOrderById = asyncHandler(async (req: Request, res: Response) => {
@@ -39,4 +91,4 @@ const getOrderById = asyncHandler(async (req: Request, res: Response) => {
   res.json({ data: order });
 });
 
-export default { getMyOrders, getOrderById };
+export default { getMyOrders, createOrder, getOrderById };

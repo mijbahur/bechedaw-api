@@ -36,6 +36,16 @@ export type OrderShippingAddress = {
   city: string;
 };
 
+export type CreateOrderInput = {
+  listingId: string;
+  shippingAddress: OrderShippingAddress;
+};
+
+export type CreatedOrder = {
+  id: string;
+  orderNumber: string;
+};
+
 export type OrderTimelineEntry = {
   status: OrderStatus;
   at: Date;
