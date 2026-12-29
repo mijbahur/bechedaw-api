@@ -1,6 +1,6 @@
 # API build order
 
-Application routes are under `/api` (for example, `GET /api/categories`). Better Auth routes are under `/api/auth`, and health is `GET /health`. Build in this order, test each phase, commit, then move on. Tick the box when a route is built and tested.
+Application routes are under `/api` (for example, `GET /api/categories`). Better Auth routes are under `/api/auth`, and health is `GET /health`. This is the original build plan, not a current completion tracker; unchecked items do not mean the route is absent. Check the source router/module and [`../../docs/PROJECT_CONTEXT.md`](../../docs/PROJECT_CONTEXT.md) for the current implementation map before starting work.
 
 Access: **P** public, **U** any logged-in user, **B** buyer, **S** approved seller, **A** admin.
 Details for each route (query params, validation, responses) are in `API_DESIGN.md`. Business rules are in `BUSINESS_RULES.md`.

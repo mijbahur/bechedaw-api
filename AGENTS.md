@@ -16,6 +16,8 @@ Use only scripts that exist in `package.json`. Do not invent commands. Run the n
 Use plural domain module directories, such as `categories` and `listings`. Each module uses `<module>.<layer>.ts` files: `.model.ts`, `.route.ts`, `.controller.ts`, `.service.ts`, and `.repository.ts`.
 Modules: identity, sellers, categories, listings, orders, payments, reviews, notifications, analytics, ai, uploads, admin.
 Flow: route -> controller -> service -> repository. Validate request input without Zod before using it.
+
+The current implementation map is in `../docs/PROJECT_CONTEXT.md`. Implemented module directories are `analytics`, `categories`, `listings`, `orders`, `payment` (singular), `reviews`, `seller-applications`, and `uploads`; check `src/routes/index.ts` and each module's route file before assuming a documented endpoint exists. Dashboard summary queries belong in `modules/analytics/analytics.repository.ts`.
 - Controllers are thin: parse, call one service, respond.
 - Services hold business rules and ownership checks.
 - MongoDB access only in repositories. No provider SDK calls outside `config/` or an adapter.

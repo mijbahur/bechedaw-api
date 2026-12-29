@@ -30,8 +30,8 @@ The web app proxies `/api/*` to the API via a Next.js rewrite, so the browser se
 | Method | Path | Notes |
 |---|---|---|
 | GET, PATCH | `/me` | PATCH: name, profileImage, phone, address (sellers also businessName, businessDescription). Never role/status |
-| GET | `/me/wishlist` | Populated listings |
-| PUT, DELETE | `/me/wishlist/:listingId` | Idempotent |
+| GET | `/me/wishlist` | `{ data: [{ id, title, image, price, condition, location }] }`; approved listings only |
+| PUT, DELETE | `/me/wishlist/:listingId` | Idempotent; PUT requires an approved public listing |
 | GET | `/notifications` | `?unread=true`, paginated |
 | PATCH | `/notifications/:id/read`, `/notifications/read-all` | |
 | POST | `/uploads/sign` | Body `{ kind: "listing"\|"profile"\|"document" }` -> signed Cloudinary params. Document kind is private |
