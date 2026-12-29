@@ -9,6 +9,7 @@ import type {
   SellerSalesFilter,
 } from './orders.model.ts';
 import { orderCollection } from './orders.model.ts';
+import { notify } from '../../shared/notify.ts';
 
 type UserRecord = {
   _id: ObjectId | string;
@@ -149,7 +150,7 @@ const markShipped = async (id: string, sellerId: string): Promise<boolean> => {
         return;
       }
 
-      await db.collection('notifications').insertOne(
+      await notify(
         {
           userId: order.buyerId,
           type: 'order_shipped',
@@ -159,7 +160,7 @@ const markShipped = async (id: string, sellerId: string): Promise<boolean> => {
           isRead: false,
           createdAt: now,
         },
-        { session },
+        session,
       );
       shipped = true;
     });
@@ -213,7 +214,7 @@ const markDelivered = async (
         return;
       }
 
-      await db.collection('notifications').insertOne(
+      await notify(
         {
           userId: order.sellerId,
           type: 'order_delivered',
@@ -223,7 +224,7 @@ const markDelivered = async (
           isRead: false,
           createdAt: now,
         },
-        { session },
+        session,
       );
       delivered = true;
     });

@@ -2,6 +2,8 @@ import { ObjectId, type Filter } from 'mongodb';
 import { db } from '../../config/db.ts';
 import { categoryCollection } from '../categories/categories.model.ts';
 import { ApiError } from '../../shared/api-error.ts';
+import { notify } from '../../shared/notify.ts';
+import type { NotificationType } from '../notifications/notifications.model.ts';
 import {
   listingCollection,
   type AdminListing,
@@ -30,7 +32,6 @@ type AdminUserRecord = {
 };
 
 const adminUsersCollection = db.collection<AdminUserRecord>('users');
-const notificationsCollection = db.collection('notifications');
 
 type SellerRecord = {
   _id: ObjectId | string;
@@ -511,13 +512,13 @@ const softDeleteById = async (id: string, deletedAt: Date) => {
 
 const notifySeller = (notification: {
   userId: string;
-  type: string;
+  type: NotificationType;
   title: string;
   message: string;
   link: string;
   createdAt: Date;
 }) =>
-  notificationsCollection.insertOne({
+  notify({
     ...notification,
     isRead: false,
   });

@@ -5,6 +5,7 @@ import type { Listing } from '../listings/listings.model.ts';
 import type { Order } from '../orders/orders.model.ts';
 import { paymentsCollection } from '../payment/payment.model.ts';
 import { reviewsCollection } from '../reviews/reviews.model.ts';
+import { notify } from '../../shared/notify.ts';
 import type { SellerApplication } from '../seller-applications/seller-applications.model.ts';
 import type {
   AdminApplicationListItem,
@@ -27,7 +28,6 @@ const ordersCollection = db.collection<Order>('orders');
 const sessionsCollection = db.collection('session');
 const applicationsCollection =
   db.collection<SellerApplication>('sellerApplications');
-const notificationsCollection = db.collection('notifications');
 
 function databaseUserId(userId: string): ObjectId | string {
   return /^[a-f\d]{24}$/i.test(userId) ? new ObjectId(userId) : userId;
@@ -316,7 +316,7 @@ async function approveApplication(
         },
         { session },
       );
-      await notificationsCollection.insertOne(
+      await notify(
         {
           userId: application.userId,
           type: 'seller_approved',
@@ -326,7 +326,7 @@ async function approveApplication(
           isRead: false,
           createdAt: now,
         },
-        { session },
+        session,
       );
     });
   } finally {
@@ -378,7 +378,7 @@ async function rejectApplication(
           { session },
         );
       }
-      await notificationsCollection.insertOne(
+      await notify(
         {
           userId: application.userId,
           type: 'seller_rejected',
@@ -388,7 +388,7 @@ async function rejectApplication(
           isRead: false,
           createdAt: now,
         },
-        { session },
+        session,
       );
     });
   } finally {

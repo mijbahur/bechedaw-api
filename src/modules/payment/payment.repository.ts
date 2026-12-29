@@ -6,6 +6,7 @@ import type { Order } from '../orders/orders.model.ts';
 import { orderCollection } from '../orders/orders.model.ts';
 import type { Payment } from './payment.model.ts';
 import { paymentsCollection } from './payment.model.ts';
+import { notify } from '../../shared/notify.ts';
 
 type BuyerRecord = {
   _id: ObjectId | string;
@@ -252,7 +253,7 @@ async function complete(
         { session },
       );
 
-      await db.collection('notifications').insertMany(
+      await Promise.all(
         [
           {
             userId: order.buyerId,
@@ -272,8 +273,7 @@ async function complete(
             isRead: false,
             createdAt: now,
           },
-        ],
-        { session },
+        ].map((notification) => notify(notification, session)),
       );
       result = { orderId: id, status: 'paid' };
     });

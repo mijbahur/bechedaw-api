@@ -65,4 +65,10 @@ export async function ensureIndexes() {
       partialFilterExpression: { status: 'pending' },
     },
   );
+
+  await db.collection('notifications').createIndex({
+    userId: 1,
+    isRead: 1,
+    createdAt: -1,
+  });
 }
