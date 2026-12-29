@@ -72,7 +72,7 @@ an admin-signed URL when reviewed.
 | POST | `/listings` | Creates as `pending` |
 | PATCH | `/seller/listings/:id` | Own only. Rules in BUSINESS_RULES (edit lock) |
 | DELETE | `/seller/listings/:id` | Own only. Blocked for confirmed/shipped orders; hard or soft delete per rules |
-| GET | `/seller/sales` | Orders received; filters `status, paymentStatus` |
+| GET | `/seller/sales` | Orders received; filters `status, paymentStatus, page, limit` |
 | PATCH | `/orders/:id/ship` | Seller of that order, only from `confirmed` |
 | GET | `/seller/payments` | Payments for own sales |
 | GET | `/dashboard/seller` | Overview stats |

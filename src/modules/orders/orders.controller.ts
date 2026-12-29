@@ -3,8 +3,10 @@ import { getAuthenticatedUser } from '../../middleware/require-auth.ts';
 import { ApiError } from '../../shared/api-error.ts';
 import { asyncHandler } from '../../shared/async-handler.ts';
 import {
+  paymentStatuses,
   orderStatuses,
   type CreateOrderInput,
+  type PaymentStatus,
   type OrderShippingAddress,
   type OrderStatus,
 } from './orders.model.ts';
@@ -18,6 +20,10 @@ function isOrderStatus(value: string): value is OrderStatus {
   return orderStatuses.some((status) => status === value);
 }
 
+function isPaymentStatus(value: string): value is PaymentStatus {
+  return paymentStatuses.some((status) => status === value);
+}
+
 function readStatus(value: unknown): OrderStatus | undefined {
   if (value === undefined) {
     return undefined;
@@ -26,6 +32,39 @@ function readStatus(value: unknown): OrderStatus | undefined {
     throw ApiError.badRequest('Choose a valid order status.');
   }
   return value;
+}
+
+function readPaymentStatus(value: unknown): PaymentStatus | undefined {
+  if (value === undefined) {
+    return undefined;
+  }
+  if (
+    typeof value !== 'string' ||
+    !isPaymentStatus(value)
+  ) {
+    throw ApiError.badRequest('Choose a valid payment status.');
+  }
+  return value;
+}
+
+function readPageInteger(
+  value: unknown,
+  name: string,
+  fallback: number,
+  maximum: number,
+): number {
+  if (value === undefined) {
+    return fallback;
+  }
+  if (
+    typeof value !== 'string' ||
+    !/^\d+$/.test(value) ||
+    Number(value) < 1 ||
+    Number(value) > maximum
+  ) {
+    throw ApiError.badRequest(`Choose a valid ${name}.`);
+  }
+  return Number(value);
 }
 
 function readAddressField(
@@ -71,6 +110,19 @@ const getMyOrders = asyncHandler(async (req: Request, res: Response) => {
   res.json({ data: orders });
 });
 
+const getSellerSales = asyncHandler(async (req: Request, res: Response) => {
+  const sales = await ordersService.getSellerSales(
+    getAuthenticatedUser(req),
+    {
+      status: readStatus(req.query.status),
+      paymentStatus: readPaymentStatus(req.query.paymentStatus),
+      page: readPageInteger(req.query.page, 'page', 1, 100000),
+      limit: readPageInteger(req.query.limit, 'limit', 12, 50),
+    },
+  );
+  res.json(sales);
+});
+
 const createOrder = asyncHandler(async (req: Request, res: Response) => {
   const order = await ordersService.createOrder(
     getAuthenticatedUser(req),
@@ -91,4 +143,13 @@ const getOrderById = asyncHandler(async (req: Request, res: Response) => {
   res.json({ data: order });
 });
 
-export default { getMyOrders, createOrder, getOrderById };
+const shipOrder = asyncHandler(async (req: Request, res: Response) => {
+  const id = req.params.id;
+  if (typeof id !== 'string') {
+    throw ApiError.notFound('Order not found.');
+  }
+  const order = await ordersService.shipOrder(getAuthenticatedUser(req), id);
+  res.json({ data: order });
+});
+
+export default { getMyOrders, getSellerSales, createOrder, getOrderById, shipOrder };

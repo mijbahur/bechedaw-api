@@ -6,7 +6,10 @@ import {
 import { categoriesRouter } from '../modules/categories/categories.route.ts';
 import { sellerApplicationsRouter } from '../modules/seller-applications/seller-applications.route.ts';
 import { uploadsRouter } from '../modules/uploads/uploads.route.ts';
-import { ordersRouter } from '../modules/orders/orders.route.ts';
+import {
+  ordersRouter,
+  sellerSalesRouter,
+} from '../modules/orders/orders.route.ts';
 import { paymentRouter } from '../modules/payment/payment.routes.ts';
 
 const router = Router()
@@ -17,6 +20,7 @@ router.use('/listings', listingsRouter);
 router.use('/seller-applications', sellerApplicationsRouter);
 router.use('/uploads', uploadsRouter);
 router.use('/orders', ordersRouter);
+router.use('/seller/sales', sellerSalesRouter);
 router.use('/payments', paymentRouter);
 
 

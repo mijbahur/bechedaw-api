@@ -9,6 +9,9 @@ import type {
   Order,
   OrderDetails,
   OrderStatus,
+  SellerSale,
+  SellerSalesPage,
+  SellerSalesFilter,
 } from './orders.model.ts';
 import repository from './orders.repository.ts';
 
@@ -17,6 +20,10 @@ function canBuy(user: AuthenticatedUser) {
     user.role === 'user' ||
     (user.role === 'seller' && user.sellerStatus === 'approved')
   );
+}
+
+function canSell(user: AuthenticatedUser) {
+  return user.role === 'seller' && user.sellerStatus === 'approved';
 }
 
 function createOrderNumber(now: Date) {
@@ -48,12 +55,38 @@ function toBuyerOrder(order: Order): BuyerOrder {
   };
 }
 
+function toSellerSale(order: Order): SellerSale {
+  return {
+    ...toBuyerOrder(order),
+    shippingAddress: order.shippingAddress,
+  };
+}
+
 const getMyOrders = async (
   user: AuthenticatedUser,
   status?: OrderStatus,
 ): Promise<BuyerOrder[]> => {
   const orders = await repository.findForBuyer(user.id, status);
   return orders.map(toBuyerOrder);
+};
+
+const getSellerSales = async (
+  user: AuthenticatedUser,
+  filters: SellerSalesFilter,
+): Promise<SellerSalesPage> => {
+  if (!canSell(user)) {
+    throw ApiError.forbidden('Approved seller access is required.');
+  }
+  const { orders, total } = await repository.findForSeller(user.id, filters);
+  return {
+    data: orders.map(toSellerSale),
+    pagination: {
+      page: filters.page,
+      limit: filters.limit,
+      total,
+      totalPages: Math.ceil(total / filters.limit),
+    },
+  };
 };
 
 const createOrder = async (
@@ -155,4 +188,33 @@ const getOrderById = async (
   return details;
 };
 
-export default { getMyOrders, createOrder, getOrderById };
+const shipOrder = async (
+  user: AuthenticatedUser,
+  id: string,
+): Promise<{ id: string; status: 'shipped' }> => {
+  if (!canSell(user)) {
+    throw ApiError.forbidden('Approved seller access is required.');
+  }
+  if (!ObjectId.isValid(id)) {
+    throw ApiError.notFound('Order not found.');
+  }
+  const order = await repository.findById(id);
+  if (!order || readReference(order.sellerId) !== user.id) {
+    throw ApiError.notFound('Order not found.');
+  }
+  if (order.status !== 'confirmed' || order.paymentStatus !== 'paid') {
+    throw ApiError.conflict('Only paid, confirmed orders can be shipped.');
+  }
+  if (!(await repository.markShipped(id, user.id))) {
+    throw ApiError.conflict('This order can no longer be marked as shipped.');
+  }
+  return { id, status: 'shipped' };
+};
+
+export default {
+  getMyOrders,
+  getSellerSales,
+  createOrder,
+  getOrderById,
+  shipOrder,
+};

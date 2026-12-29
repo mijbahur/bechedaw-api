@@ -100,6 +100,36 @@ export type OrderDetails = BuyerOrder & {
   >;
 };
 
+export type SellerSale = Pick<
+  BuyerOrder,
+  | 'id'
+  | 'orderNumber'
+  | 'listingSnapshot'
+  | 'amount'
+  | 'status'
+  | 'paymentStatus'
+  | 'createdAt'
+> & {
+  shippingAddress: OrderShippingAddress;
+};
+
+export type SellerSalesFilter = {
+  status?: OrderStatus;
+  paymentStatus?: PaymentStatus;
+  page: number;
+  limit: number;
+};
+
+export type SellerSalesPage = {
+  data: SellerSale[];
+  pagination: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
+};
+
 export type OrderFilter = Filter<Order>;
 
 export const orderCollection = db.collection<Order>('orders');
