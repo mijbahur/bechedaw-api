@@ -17,4 +17,9 @@ const getSellerDashboard = asyncHandler(async (req: Request, res: Response) => {
   res.json({ data: dashboard });
 });
 
-export default { getUserDashboard, getSellerDashboard };
+const getAdminDashboard = asyncHandler(async (req: Request, res: Response) => {
+  const dashboard = await analyticsService.getAdminDashboard(getAuthenticatedUser(req));
+  res.json({ data: dashboard });
+});
+
+export default { getUserDashboard, getSellerDashboard, getAdminDashboard };

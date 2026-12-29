@@ -3,6 +3,7 @@ import { ApiError } from '../../shared/api-error.ts';
 import type {
   DashboardOrder,
   DashboardReview,
+  AdminDashboard,
   SellerDashboard,
   UserDashboard,
 } from './analytics.model.ts';
@@ -136,4 +137,10 @@ const getSellerDashboard = async (
   };
 };
 
-export default { getUserDashboard, getSellerDashboard };
+const getAdminDashboard = async (user: AuthenticatedUser): Promise<AdminDashboard> => {
+  if (user.role !== 'admin') throw ApiError.forbidden('Admin dashboard access is required.');
+  const now = new Date();
+  return repository.getAdminDashboard(monthStart(now));
+};
+
+export default { getUserDashboard, getSellerDashboard, getAdminDashboard };

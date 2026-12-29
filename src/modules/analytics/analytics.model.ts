@@ -48,3 +48,14 @@ export type SellerDashboard = {
   statusDistribution: { status: string; count: number }[];
   topListingsByViews: { id: string; title: string; views: number }[];
 };
+
+export type AdminDashboard = {
+  users: number;
+  sellers: number;
+  pendingSellerApplications: number;
+  listings: { active: number; pending: number; sold: number };
+  orders: number;
+  revenue: number;
+  monthlyListings: { month: string; count: number }[];
+  monthlyOrders: { month: string; count: number }[];
+};

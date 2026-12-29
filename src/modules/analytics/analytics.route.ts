@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import {
   requireApprovedSeller,
+  requireAdmin,
   requireAuth,
 } from '../../middleware/require-auth.ts';
 import analyticsController from './analytics.controller.ts';
@@ -17,4 +18,10 @@ analyticsRouter.get(
   requireAuth,
   requireApprovedSeller,
   analyticsController.getSellerDashboard,
+);
+analyticsRouter.get(
+  '/admin',
+  requireAuth,
+  requireAdmin,
+  analyticsController.getAdminDashboard,
 );

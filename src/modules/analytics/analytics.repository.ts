@@ -62,6 +62,50 @@ const listingsCollection = db.collection<Listing>('listings');
 const paymentsCollection = db.collection<Payment>('payments');
 const reviewsCollection = db.collection<Review>('reviews');
 
+async function getAdminDashboard(monthStart: Date) {
+  const users = db.collection('users');
+  const applications = db.collection('sellerApplications');
+  const [userCount, sellerCount, pendingSellerApplications, listingCounts, orderCount, revenue, monthlyListings, monthlyOrders] = await Promise.all([
+    users.countDocuments({ role: { $ne: 'admin' } }),
+    users.countDocuments({ role: 'seller' }),
+    applications.countDocuments({ status: 'pending' }),
+    listingsCollection.aggregate<{ _id: string; count: number }>([
+      { $match: { deletedAt: null, status: { $in: ['approved', 'pending', 'sold'] } } },
+      { $group: { _id: '$status', count: { $sum: 1 } } },
+    ]).toArray(),
+    ordersCollection.countDocuments({}),
+    paymentsCollection.aggregate<RevenueTotal>([
+      { $match: { status: 'paid' } }, { $group: { _id: null, revenue: { $sum: '$amount' } } },
+    ]).toArray(),
+    listingsCollection.aggregate<MonthlyOrderTotal>([
+      { $match: { createdAt: { $gte: monthStart }, deletedAt: null } },
+      { $group: { _id: { $dateTrunc: { date: '$createdAt', unit: 'month' } }, count: { $sum: 1 } } },
+      { $project: { _id: 0, month: { $dateToString: { format: '%Y-%m', date: '$_id' } }, count: 1 } },
+      { $sort: { month: 1 } },
+    ]).toArray(),
+    ordersCollection.aggregate<MonthlyOrderTotal>([
+      { $match: { createdAt: { $gte: monthStart } } },
+      { $group: { _id: { $dateTrunc: { date: '$createdAt', unit: 'month' } }, count: { $sum: 1 } } },
+      { $project: { _id: 0, month: { $dateToString: { format: '%Y-%m', date: '$_id' } }, count: 1 } },
+      { $sort: { month: 1 } },
+    ]).toArray(),
+  ]);
+  return {
+    users: userCount,
+    sellers: sellerCount,
+    pendingSellerApplications,
+    listings: {
+      active: listingCounts.find(({ _id }) => _id === 'approved')?.count ?? 0,
+      pending: listingCounts.find(({ _id }) => _id === 'pending')?.count ?? 0,
+      sold: listingCounts.find(({ _id }) => _id === 'sold')?.count ?? 0,
+    },
+    orders: orderCount,
+    revenue: revenue[0]?.revenue ?? 0,
+    monthlyListings,
+    monthlyOrders,
+  };
+}
+
 async function getUserDashboard(userId: string) {
   const refs = referenceValues(userId);
   const [totals, wishlist, recentOrders, recentReviews] = await Promise.all([
@@ -281,4 +325,4 @@ async function getSellerDashboard(
   };
 }
 
-export default { getUserDashboard, getSellerDashboard };
+export default { getUserDashboard, getSellerDashboard, getAdminDashboard };
