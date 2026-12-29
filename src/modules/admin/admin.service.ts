@@ -236,6 +236,42 @@ async function getSellerSales(
   return repository.findSellerSales(sellerId);
 }
 
+async function getAdminOrders(actor: AuthenticatedUser, filters: { q?: string; status?: string; paymentStatus?: string; from?: Date; to?: Date; page: number; limit: number }) {
+  assertAdmin(actor);
+  const result = await repository.findAdminOrders(filters);
+  return {
+    data: result.orders.map((order) => ({
+      id: order._id?.toHexString() ?? '',
+      orderNumber: order.orderNumber,
+      buyerName: result.buyers.get(order.buyerId.toString()) ?? 'Unknown buyer',
+      listingTitle: order.listingSnapshot.title,
+      amount: order.amount,
+      status: order.status,
+      paymentStatus: order.paymentStatus,
+      createdAt: order.createdAt,
+    })),
+    pagination: { page: filters.page, limit: filters.limit, total: result.total, totalPages: Math.ceil(result.total / filters.limit) },
+  };
+}
+
+async function getAdminTransactions(actor: AuthenticatedUser, filters: { q?: string; status?: string; from?: Date; page: number; limit: number }) {
+  assertAdmin(actor);
+  const result = await repository.findAdminTransactions(filters);
+  return { data: result.data, pagination: { page: filters.page, limit: filters.limit, total: result.total, totalPages: Math.ceil(result.total / filters.limit) } };
+}
+
+async function getAdminReviews(actor: AuthenticatedUser, filters: { q?: string; rating?: number; page: number; limit: number }) {
+  assertAdmin(actor);
+  const result = await repository.findAdminReviews(filters);
+  return { data: result.data, pagination: { page: filters.page, limit: filters.limit, total: result.total, totalPages: Math.ceil(result.total / filters.limit) } };
+}
+
+async function deleteAdminReview(actor: AuthenticatedUser, id: string) {
+  assertAdmin(actor);
+  if (!ObjectId.isValid(id)) throw ApiError.notFound('Review not found.');
+  if (!(await repository.deleteAdminReview(id))) throw ApiError.notFound('Review not found.');
+}
+
 export default {
   list,
   getById,
@@ -249,4 +285,8 @@ export default {
   setSellerSuspended,
   getSellerListings,
   getSellerSales,
+  getAdminOrders,
+  getAdminTransactions,
+  getAdminReviews,
+  deleteAdminReview,
 };

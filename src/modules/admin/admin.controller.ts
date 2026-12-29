@@ -17,12 +17,14 @@ import {
 } from './admin.model.ts';
 import adminService from './admin.service.ts';
 import categoriesService from '../categories/categories.service.ts';
+import { orderStatuses, paymentStatuses } from '../orders/orders.model.ts';
 
 const applicationStatuses: AdminApplicationStatus[] = [
   'pending',
   'approved',
   'rejected',
 ];
+const transactionStatuses = ['pending', 'paid', 'failed', 'refunded'] as const;
 
 const createCategory = asyncHandler(async (req: Request, res: Response) => {
   const { name, description, image, isActive } = req.body ?? {};
@@ -45,6 +47,64 @@ const createCategory = asyncHandler(async (req: Request, res: Response) => {
 const getCategories = asyncHandler(async (_req: Request, res: Response) => {
   const categories = await categoriesService.loadAdminCategories();
   res.json({ data: categories });
+});
+
+const getOrders = asyncHandler(async (req: Request, res: Response) => {
+  const q = readQueryString(req.query.q, 'q');
+  const status = readQueryString(req.query.status, 'status');
+  const paymentStatus = readQueryString(req.query.paymentStatus, 'paymentStatus');
+  const fromValue = readQueryString(req.query.from, 'from');
+  const toValue = readQueryString(req.query.to, 'to');
+  if (q && q.length > 100) throw ApiError.badRequest('Search text cannot exceed 100 characters.');
+  if (status && !orderStatuses.includes(status as (typeof orderStatuses)[number])) throw ApiError.badRequest('Choose a valid order status.');
+  if (paymentStatus && !paymentStatuses.includes(paymentStatus as (typeof paymentStatuses)[number])) throw ApiError.badRequest('Choose a valid payment status.');
+  const from = fromValue ? new Date(fromValue) : undefined;
+  const to = toValue ? new Date(toValue) : undefined;
+  if ((from && !Number.isFinite(from.getTime())) || (to && !Number.isFinite(to.getTime()))) throw ApiError.badRequest('Choose valid dates.');
+  const orders = await adminService.getAdminOrders(getAuthenticatedUser(req), {
+    ...(q ? { q } : {}),
+    ...(status ? { status } : {}),
+    ...(paymentStatus ? { paymentStatus } : {}),
+    ...(from ? { from } : {}),
+    ...(to ? { to } : {}),
+    page: readInteger(readQueryString(req.query.page, 'page'), 'page', 1, 100000),
+    limit: readInteger(readQueryString(req.query.limit, 'limit'), 'limit', 10, 50),
+  });
+  res.json(orders);
+});
+
+const getTransactions = asyncHandler(async (req: Request, res: Response) => {
+  const q = readQueryString(req.query.q, 'q');
+  const status = readQueryString(req.query.status, 'status');
+  const date = readQueryString(req.query.date, 'date');
+  if (q && q.length > 100) throw ApiError.badRequest('Search text cannot exceed 100 characters.');
+  if (status && !transactionStatuses.includes(status as (typeof transactionStatuses)[number])) throw ApiError.badRequest('Choose a valid payment status.');
+  const from = date === '7' || date === '30' ? new Date(Date.now() - Number(date) * 86_400_000) : undefined;
+  const result = await adminService.getAdminTransactions(getAuthenticatedUser(req), {
+    ...(q ? { q } : {}), ...(status ? { status } : {}), ...(from ? { from } : {}),
+    page: readInteger(readQueryString(req.query.page, 'page'), 'page', 1, 1),
+    limit: readInteger(readQueryString(req.query.limit, 'limit'), 'limit', 10, 1, 50),
+  });
+  res.json(result);
+});
+
+const getReviews = asyncHandler(async (req: Request, res: Response) => {
+  const q = readQueryString(req.query.q, 'q');
+  const ratingValue = readQueryString(req.query.rating, 'rating');
+  const rating = ratingValue ? Number(ratingValue) : undefined;
+  if (q && q.length > 100) throw ApiError.badRequest('Search text cannot exceed 100 characters.');
+  if (rating !== undefined && (!Number.isInteger(rating) || rating < 1 || rating > 5)) throw ApiError.badRequest('Choose a rating from 1 to 5.');
+  const result = await adminService.getAdminReviews(getAuthenticatedUser(req), {
+    ...(q ? { q } : {}), ...(rating ? { rating } : {}),
+    page: readInteger(readQueryString(req.query.page, 'page'), 'page', 1, 1),
+    limit: readInteger(readQueryString(req.query.limit, 'limit'), 'limit', 10, 1, 50),
+  });
+  res.json(result);
+});
+
+const deleteReview = asyncHandler(async (req: Request, res: Response) => {
+  await adminService.deleteAdminReview(getAuthenticatedUser(req), req.params.id);
+  res.json({ data: true });
 });
 
 const updateCategory = asyncHandler(async (req: Request, res: Response) => {
@@ -372,6 +432,10 @@ const deleteListing = asyncHandler(async (req: Request, res: Response) => {
 
 export default {
   getCategories,
+  getOrders,
+  getTransactions,
+  getReviews,
+  deleteReview,
   updateCategory,
   deleteCategory,
   createCategory,
