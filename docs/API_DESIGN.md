@@ -55,9 +55,10 @@ an admin-signed URL when reviewed.
 | PATCH | `/orders/:id/deliver` | Buyer only, only from `shipped` |
 | POST | `/orders/:id/refund-request` | Paid orders in confirmed/shipped/delivered; one open request |
 | GET | `/orders/:id/receipt` | Optional PDF, paid orders only |
-| POST | `/payments/checkout` | Body `{ orderId }` -> `{ url }`. See Payment flow |
-| GET | `/payments/callback` | Gateway return. Verifies server-side, then redirects to web success/failure page |
-| POST | `/payments/webhook` | Backup confirmation. Raw body + signature check, no user auth |
+| POST | `/payments/checkout` | Authenticated buyer; body `{ orderId }` -> `{ data: { url } }` |
+| GET, POST | `/payments/success` | SSLCommerz return; verifies with SSLCommerz before applying payment |
+| GET, POST | `/payments/failure`, `/payments/cancel` | Marks the attempt failed; order remains payable |
+| POST | `/payments/ipn` | SSLCommerz backup confirmation; validates with SSLCommerz, no user auth |
 | GET | `/payments/my` | Payment history (buyer dashboard `/dashboard/user/payments`) |
 | POST | `/reviews` | Body `{ orderId, rating (1-5), comment }`. Delivered order, reviewer is buyer, once per order |
 | GET | `/reviews/my` | |
@@ -102,12 +103,13 @@ an admin-signed URL when reviewed.
 | GET | `/admin/transactions/summary` | Revenue totals |
 | GET | `/admin/reviews`; DELETE `/admin/reviews/:id` | |
 
-## Payment flow (Stripe Checkout; SSLCommerz follows the same shape)
-1. `POST /payments/checkout {orderId}`: load order; must be buyer's, `pending` + `unpaid`, listing still `approved` and price equal to `order.amount` (else cancel order, 409). Create `payments` row (`pending`, new `transactionId`), create a Checkout Session with metadata `{orderId, paymentId}`, `success_url = <PUBLIC_API_URL>/api/payments/callback?session_id={CHECKOUT_SESSION_ID}`, `cancel_url = <WEB_URL>/dashboard/user/orders/<id>`. Return `{ url }`.
-2. `GET /payments/callback`: retrieve the session from Stripe; if `payment_status = paid` and amount matches DB, run the idempotent success transaction; redirect to `<WEB_URL>/checkout/success?orderId=`. Otherwise mark `failed` and redirect to the failure page.
-3. `POST /payments/webhook` (`checkout.session.completed`): same idempotent handler (covers a closed browser tab).
-4. SSLCommerz equivalent: success/fail/cancel/IPN endpoints; always call the validation API and compare amount before marking paid.
-Never mark paid from the browser redirect alone.
+## Payment flow (SSLCommerz)
+1. `POST /payments/checkout {orderId}` authenticates the buyer; verifies ownership, pending order status, unpaid/failed payment status, and an approved listing at the stored amount. It creates one pending payment with a unique transaction ID and initializes SSLCommerz using the DB amount.
+2. Success and IPN callbacks provide `val_id`. The API calls SSLCommerz's validation API and checks `VALID`/`VALIDATED`, `tran_id`, `val_id`, BDT currency, and amount against the pending payment.
+3. Verified success runs in one Mongo transaction: payment paid, order confirmed+paid, listing sold, other unpaid listing orders cancelled, and buyer/seller notifications inserted. Duplicate callbacks are no-ops.
+4. Failure/cancel callbacks mark the attempt failed and leave the order pending/payable. A retry creates a new transaction ID. Callbacks redirect to the web checkout result page; a browser redirect alone never marks payment paid.
+
+Configure `SSLCOMMERZ_STORE_ID`, `SSLCOMMERZ_STORE_PASSWORD`, and `SSLCOMMERZ_STORE_IS_LIVE`. `PUBLIC_API_URL` must be the API origin reachable by SSLCommerz for callbacks; local development needs a public tunnel. `WEB_URL` is the web origin used for result redirects.
 
 ## Validation (same rules mirrored in the frontend; runtime validation does not use Zod)
 | Field | Rule |

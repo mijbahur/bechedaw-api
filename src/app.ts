@@ -8,6 +8,7 @@ const app: Express = express();
 
 app.all('/api/auth/*splat', toNodeHandler(auth));
 app.use(express.json());
+app.use(express.urlencoded({ extended: false }));
 app.use('/api', router);
 
 app.get('/', (req: Request, res: Response) => {

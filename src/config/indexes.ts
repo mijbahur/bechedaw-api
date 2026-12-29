@@ -24,6 +24,32 @@ export async function ensureIndexes() {
     },
   );
 
+  const payments = db.collection('payments');
+  await payments.createIndex(
+    { transactionId: 1 },
+    { name: 'unique_payment_transaction', unique: true },
+  );
+  await payments.createIndex(
+    { orderId: 1 },
+    {
+      name: 'one_paid_payment_per_order',
+      unique: true,
+      partialFilterExpression: { status: 'paid' },
+    },
+  );
+  await payments.createIndex(
+    { orderId: 1 },
+    {
+      name: 'one_pending_payment_per_order',
+      unique: true,
+      partialFilterExpression: { status: 'pending' },
+    },
+  );
+  await payments.createIndex(
+    { gatewayRef: 1 },
+    { name: 'unique_payment_gateway_ref', unique: true, sparse: true },
+  );
+
   await db.collection('sellerApplications').createIndex(
     { userId: 1 },
     {
