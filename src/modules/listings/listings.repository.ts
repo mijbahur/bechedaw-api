@@ -4,6 +4,9 @@ import { categoryCollection } from '../categories/categories.model.ts';
 import { ApiError } from '../../shared/api-error.ts';
 import {
   listingCollection,
+  type AdminListing,
+  type AdminListingsFilter,
+  type AdminListingsPage,
   type CreatedListing,
   type Listing,
   type ListingSearchFilters,
@@ -20,6 +23,14 @@ type ListingOrderRecord = {
 };
 
 const orderCollection = db.collection<ListingOrderRecord>('orders');
+
+type AdminUserRecord = {
+  _id: ObjectId | string;
+  name: string;
+};
+
+const adminUsersCollection = db.collection<AdminUserRecord>('users');
+const notificationsCollection = db.collection('notifications');
 
 type SellerRecord = {
   _id: ObjectId | string;
@@ -334,6 +345,183 @@ const softDeleteOwnedById = async (
   return result.matchedCount > 0;
 };
 
+function userIdKey(id: ObjectId | string) {
+  return typeof id === 'string' ? id : id.toHexString();
+}
+
+function userReferenceValues(id: string): (string | ObjectId)[] {
+  return ObjectId.isValid(id) ? [id, new ObjectId(id)] : [id];
+}
+
+const findForAdmin = async (
+  filters: AdminListingsFilter,
+): Promise<AdminListingsPage> => {
+  const query: Filter<Listing> = {};
+  if (filters.q) {
+    query.title = { $regex: escapeRegExp(filters.q), $options: 'i' };
+  }
+  if (filters.status) {
+    query.status = filters.status;
+  }
+  if (filters.categoryId) {
+    query.categoryId = new ObjectId(filters.categoryId);
+  }
+  if (filters.sellerId) {
+    query.sellerId = { $in: [filters.sellerId] };
+  }
+
+  const [total, listings] = await Promise.all([
+    listingCollection.countDocuments(query),
+    listingCollection
+      .find(query)
+      .sort({ createdAt: -1 })
+      .skip((filters.page - 1) * filters.limit)
+      .limit(filters.limit)
+      .toArray(),
+  ]);
+
+  if (listings.length === 0) {
+    return {
+      data: [],
+      pagination: {
+        page: filters.page,
+        limit: filters.limit,
+        total,
+        totalPages: Math.ceil(total / filters.limit),
+      },
+    };
+  }
+
+  const [categories, sellers] = await Promise.all([
+    categoryCollection
+      .find({ _id: { $in: listings.map((listing) => listing.categoryId) } })
+      .toArray(),
+    adminUsersCollection
+      .find({
+        _id: {
+          $in: listings.flatMap((listing) =>
+            userReferenceValues(listing.sellerId),
+          ),
+        },
+      })
+      .toArray(),
+  ]);
+  const categoryNames = new Map(
+    categories.map((category) => [category._id?.toHexString(), category.name]),
+  );
+  const sellerNames = new Map(
+    sellers.map((seller) => [userIdKey(seller._id), seller.name]),
+  );
+
+  const data: AdminListing[] = listings.map((listing) => {
+    const id = listing._id?.toHexString();
+    if (!id) {
+      throw new ApiError(
+        500,
+        'INTERNAL',
+        'Listing details are incomplete in the database.',
+      );
+    }
+    return {
+      id,
+      title: listing.title,
+      image: listing.images[0]?.url ?? null,
+      price: listing.price,
+      categoryName:
+        categoryNames.get(listing.categoryId.toHexString()) ??
+        'Unknown category',
+      sellerName: sellerNames.get(listing.sellerId) ?? 'Unknown user',
+      status: listing.status,
+      isFeatured: listing.isFeatured === true,
+      views: listing.views ?? 0,
+      rejectionReason: listing.rejectionReason ?? null,
+      createdAt: listing.createdAt,
+      isDeleted: Boolean(listing.deletedAt),
+    };
+  });
+
+  return {
+    data,
+    pagination: {
+      page: filters.page,
+      limit: filters.limit,
+      total,
+      totalPages: Math.ceil(total / filters.limit),
+    },
+  };
+};
+
+const findAdminById = (id: string) =>
+  listingCollection.findOne({ _id: new ObjectId(id) });
+
+const approveById = async (id: string, now: Date) => {
+  const result = await listingCollection.updateOne(
+    { _id: new ObjectId(id), status: 'pending', deletedAt: null },
+    {
+      $set: { status: 'approved', approvedAt: now, updatedAt: now },
+      $unset: { rejectionReason: '' },
+    },
+  );
+  return result.matchedCount > 0;
+};
+
+const rejectById = async (id: string, reason: string, now: Date) => {
+  const result = await listingCollection.updateOne(
+    { _id: new ObjectId(id), status: 'pending', deletedAt: null },
+    {
+      $set: {
+        status: 'rejected',
+        rejectionReason: reason,
+        updatedAt: now,
+      },
+    },
+  );
+  return result.matchedCount > 0;
+};
+
+const setFeaturedById = async (id: string, isFeatured: boolean, now: Date) => {
+  const result = await listingCollection.updateOne(
+    { _id: new ObjectId(id), status: 'approved', deletedAt: null },
+    { $set: { isFeatured, updatedAt: now } },
+  );
+  return result.matchedCount > 0;
+};
+
+const hardDeleteById = async (id: string) => {
+  const result = await listingCollection.deleteOne({
+    _id: new ObjectId(id),
+    deletedAt: null,
+  });
+  return result.deletedCount > 0;
+};
+
+const softDeleteById = async (id: string, deletedAt: Date) => {
+  const result = await listingCollection.updateOne(
+    { _id: new ObjectId(id), deletedAt: null },
+    {
+      $set: {
+        deletedAt,
+        updatedAt: deletedAt,
+        isFeatured: false,
+      },
+    },
+  );
+  return result.matchedCount > 0;
+};
+
+const notifySeller = (notification: {
+  userId: string;
+  type: string;
+  title: string;
+  message: string;
+  link: string;
+  createdAt: Date;
+}) =>
+  notificationsCollection.insertOne({
+    ...notification,
+    isRead: false,
+  });
+
 export default {
   create,
   findApprovedById,
@@ -345,4 +533,12 @@ export default {
   hasBlockingListingOrders,
   hardDeleteOwnedById,
   softDeleteOwnedById,
+  findForAdmin,
+  findAdminById,
+  approveById,
+  rejectById,
+  setFeaturedById,
+  hardDeleteById,
+  softDeleteById,
+  notifySeller,
 };

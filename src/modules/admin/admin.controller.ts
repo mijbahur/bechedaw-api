@@ -1,7 +1,13 @@
 import type { Request, Response } from 'express';
+import { ObjectId } from 'mongodb';
 import { getAuthenticatedUser } from '../../middleware/require-auth.ts';
 import { ApiError } from '../../shared/api-error.ts';
 import { asyncHandler } from '../../shared/async-handler.ts';
+import {
+  listingStatuses,
+  type ListingStatus,
+} from '../listings/listings.model.ts';
+import listingsService from '../listings/listings.service.ts';
 import {
   sellerStatuses,
   userRoles,
@@ -10,12 +16,50 @@ import {
   type UserRole,
 } from './admin.model.ts';
 import adminService from './admin.service.ts';
+import categoriesService from '../categories/categories.service.ts';
 
 const applicationStatuses: AdminApplicationStatus[] = [
   'pending',
   'approved',
   'rejected',
 ];
+
+const createCategory = asyncHandler(async (req: Request, res: Response) => {
+  const { name, description, image, isActive } = req.body ?? {};
+  if (
+    typeof name !== 'string' || !name.trim() || name.trim().length > 80 ||
+    typeof description !== 'string' || description.trim().length > 500 ||
+    typeof image !== 'string' || typeof isActive !== 'boolean'
+  ) {
+    throw ApiError.badRequest('Provide a category name, description, image URL, and visibility.');
+  }
+  const category = await categoriesService.createCategory({
+    name: name.trim(),
+    description: description.trim(),
+    image: image.trim(),
+    isActive,
+  });
+  res.status(201).json({ data: category });
+});
+
+const getCategories = asyncHandler(async (_req: Request, res: Response) => {
+  const categories = await categoriesService.loadAdminCategories();
+  res.json({ data: categories });
+});
+
+const updateCategory = asyncHandler(async (req: Request, res: Response) => {
+  const { name, description, image, isActive } = req.body ?? {};
+  if (typeof name !== 'string' || !name.trim() || name.trim().length > 80 || typeof description !== 'string' || description.trim().length > 500 || typeof image !== 'string' || typeof isActive !== 'boolean') {
+    throw ApiError.badRequest('Provide a category name, description, image URL, and visibility.');
+  }
+  const category = await categoriesService.updateCategory(req.params.id, { name: name.trim(), description: description.trim(), image: image.trim(), isActive });
+  res.json({ data: category });
+});
+
+const deleteCategory = asyncHandler(async (req: Request, res: Response) => {
+  await categoriesService.deleteCategory(req.params.id);
+  res.json({ data: true });
+});
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
@@ -67,10 +111,22 @@ function isApplicationStatus(value: string): value is AdminApplicationStatus {
   return applicationStatuses.some((status) => status === value);
 }
 
+function isListingStatus(value: string): value is ListingStatus {
+  return listingStatuses.some((status) => status === value);
+}
+
 function readUserId(req: Request): string {
   const { id } = req.params;
   if (typeof id !== 'string') {
     throw ApiError.badRequest('Invalid user id.');
+  }
+  return id;
+}
+
+function readListingId(req: Request): string {
+  const { id } = req.params;
+  if (typeof id !== 'string') {
+    throw ApiError.badRequest('Invalid listing id.');
   }
   return id;
 }
@@ -236,7 +292,89 @@ const rejectApplication = asyncHandler(
   },
 );
 
+const getListings = asyncHandler(async (req: Request, res: Response) => {
+  const q = readQueryString(req.query.q, 'q');
+  const status = readQueryString(req.query.status, 'status');
+  const category = readQueryString(req.query.category, 'category');
+  const seller = readQueryString(req.query.seller, 'seller');
+  if (q && q.length > 100) {
+    throw ApiError.badRequest('Search text cannot exceed 100 characters.');
+  }
+  if (status && !isListingStatus(status)) {
+    throw ApiError.badRequest('Choose a valid listing status.');
+  }
+  if (category && !ObjectId.isValid(category)) {
+    throw ApiError.badRequest('category must be a valid id.');
+  }
+  if (seller && !ObjectId.isValid(seller)) {
+    throw ApiError.badRequest('seller must be a valid id.');
+  }
+
+  const listings = await listingsService.getAdminListings(
+    getAuthenticatedUser(req),
+    {
+      ...(q ? { q } : {}),
+      ...(status && isListingStatus(status) ? { status } : {}),
+      ...(category ? { categoryId: category } : {}),
+      ...(seller ? { sellerId: seller } : {}),
+      page: readInteger(readQueryString(req.query.page, 'page'), 'page', 1, 1),
+      limit: readInteger(
+        readQueryString(req.query.limit, 'limit'),
+        'limit',
+        12,
+        1,
+        50,
+      ),
+    },
+  );
+  res.json(listings);
+});
+
+const approveListing = asyncHandler(async (req: Request, res: Response) => {
+  const listing = await listingsService.approveAdminListing(
+    getAuthenticatedUser(req),
+    readListingId(req),
+  );
+  res.json({ data: listing });
+});
+
+const rejectListing = asyncHandler(async (req: Request, res: Response) => {
+  if (!isRecord(req.body) || typeof req.body.reason !== 'string') {
+    throw ApiError.badRequest('A rejection reason is required.');
+  }
+  const listing = await listingsService.rejectAdminListing(
+    getAuthenticatedUser(req),
+    readListingId(req),
+    req.body.reason,
+  );
+  res.json({ data: listing });
+});
+
+const featureListing = asyncHandler(async (req: Request, res: Response) => {
+  if (!isRecord(req.body) || typeof req.body.isFeatured !== 'boolean') {
+    throw ApiError.badRequest('isFeatured must be a boolean.');
+  }
+  const listing = await listingsService.featureAdminListing(
+    getAuthenticatedUser(req),
+    readListingId(req),
+    req.body.isFeatured,
+  );
+  res.json({ data: listing });
+});
+
+const deleteListing = asyncHandler(async (req: Request, res: Response) => {
+  const listing = await listingsService.deleteAdminListing(
+    getAuthenticatedUser(req),
+    readListingId(req),
+  );
+  res.json({ data: listing });
+});
+
 export default {
+  getCategories,
+  updateCategory,
+  deleteCategory,
+  createCategory,
   getUsers,
   getUserById,
   banUser,
@@ -249,4 +387,9 @@ export default {
   getApplicationById,
   approveApplication,
   rejectApplication,
+  getListings,
+  approveListing,
+  rejectListing,
+  featureListing,
+  deleteListing,
 };

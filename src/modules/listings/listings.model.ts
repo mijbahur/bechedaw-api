@@ -36,6 +36,8 @@ export type Listing = {
   location: string;
   sellerId: string;
   status: ListingStatus;
+  rejectionReason?: string | null;
+  approvedAt?: Date;
   isFeatured: boolean;
   views: number;
   createdAt: Date;
@@ -144,6 +146,40 @@ export type SellerListingDetails = {
   condition: ListingCondition;
   location: string;
   status: ListingStatus;
+};
+
+export type AdminListing = {
+  id: string;
+  title: string;
+  image: string | null;
+  price: number;
+  categoryName: string;
+  sellerName: string;
+  status: ListingStatus;
+  isFeatured: boolean;
+  views: number;
+  rejectionReason: string | null;
+  createdAt: Date;
+  isDeleted: boolean;
+};
+
+export type AdminListingsFilter = {
+  q?: string;
+  status?: ListingStatus;
+  categoryId?: string;
+  sellerId?: string;
+  page: number;
+  limit: number;
+};
+
+export type AdminListingsPage = {
+  data: AdminListing[];
+  pagination: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
 };
 
 export const listingCollection = db.collection<Listing>('listings');

@@ -29,3 +29,12 @@ adminRouter.patch(
   '/seller-applications/:id/reject',
   adminController.rejectApplication,
 );
+adminRouter.get('/listings', adminController.getListings);
+adminRouter.patch('/listings/:id/approve', adminController.approveListing);
+adminRouter.patch('/listings/:id/reject', adminController.rejectListing);
+adminRouter.patch('/listings/:id/feature', adminController.featureListing);
+adminRouter.delete('/listings/:id', adminController.deleteListing);
+adminRouter.post('/categories', adminController.createCategory);
+adminRouter.get('/categories', adminController.getCategories);
+adminRouter.patch('/categories/:id', adminController.updateCategory);
+adminRouter.delete('/categories/:id', adminController.deleteCategory);
