@@ -92,3 +92,12 @@ export const requireApprovedSeller: RequestHandler = (req, _res, next) => {
   }
   next();
 };
+
+export const requireAdmin: RequestHandler = (req, _res, next) => {
+  const user = getAuthenticatedUser(req);
+  if (user.role !== 'admin') {
+    next(ApiError.forbidden('Admin access is required.'));
+    return;
+  }
+  next();
+};

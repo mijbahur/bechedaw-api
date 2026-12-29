@@ -14,6 +14,7 @@ import { paymentRouter } from '../modules/payment/payment.routes.ts';
 import { reviewsRouter } from '../modules/reviews/reviews.route.ts';
 import { analyticsRouter } from '../modules/analytics/analytics.route.ts';
 import { wishlistsRouter } from '../modules/wishlists/wishlists.route.ts';
+import { adminRouter } from '../modules/admin/admin.route.ts';
 
 const router = Router()
 
@@ -28,6 +29,7 @@ router.use('/payments', paymentRouter);
 router.use('/reviews', reviewsRouter);
 router.use('/dashboard', analyticsRouter);
 router.use('/me/wishlist', wishlistsRouter);
+router.use('/admin', adminRouter);
 
 
 export default router;

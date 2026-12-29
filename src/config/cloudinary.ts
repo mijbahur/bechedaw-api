@@ -115,6 +115,33 @@ export function validatePrivateDocument(
   return { url: document.url, publicId: document.publicId };
 }
 
+export function createPrivateDocumentUrl(publicId: string): string {
+  const { cloudName, apiKey, apiSecret } = getCloudinaryCredentials();
+  const timestamp = String(Math.floor(Date.now() / 1000));
+  const params = {
+    public_id: publicId,
+    timestamp,
+    type: 'authenticated',
+  };
+  const signature = createHash('sha1')
+    .update(
+      `${Object.entries(params)
+        .sort(([left], [right]) => left.localeCompare(right))
+        .map(([key, value]) => `${key}=${value}`)
+        .join('&')}${apiSecret}`,
+    )
+    .digest('hex');
+  const endpoint = new URL(
+    `https://api.cloudinary.com/v1_1/${cloudName}/raw/download`,
+  );
+  endpoint.searchParams.set('public_id', publicId);
+  endpoint.searchParams.set('timestamp', timestamp);
+  endpoint.searchParams.set('type', 'authenticated');
+  endpoint.searchParams.set('signature', signature);
+  endpoint.searchParams.set('api_key', apiKey);
+  return endpoint.toString();
+}
+
 export async function verifyPrivateDocument(
   userId: string,
   document: { url: string; publicId: string },
