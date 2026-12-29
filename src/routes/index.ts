@@ -12,6 +12,7 @@ import {
 } from '../modules/orders/orders.route.ts';
 import { paymentRouter } from '../modules/payment/payment.routes.ts';
 import { reviewsRouter } from '../modules/reviews/reviews.route.ts';
+import { analyticsRouter } from '../modules/analytics/analytics.route.ts';
 
 const router = Router()
 
@@ -24,6 +25,7 @@ router.use('/orders', ordersRouter);
 router.use('/seller/sales', sellerSalesRouter);
 router.use('/payments', paymentRouter);
 router.use('/reviews', reviewsRouter);
+router.use('/dashboard', analyticsRouter);
 
 
 export default router;
