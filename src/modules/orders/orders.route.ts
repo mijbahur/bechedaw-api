@@ -16,6 +16,7 @@ ordersRouter.patch(
   requireApprovedSeller,
   ordersController.shipOrder,
 );
+ordersRouter.patch('/:id/deliver', requireAuth, ordersController.deliverOrder);
 ordersRouter.get('/:id', requireAuth, ordersController.getOrderById);
 
 sellerSalesRouter.get(

@@ -169,6 +169,70 @@ const markShipped = async (id: string, sellerId: string): Promise<boolean> => {
   return shipped;
 };
 
+const markDelivered = async (
+  id: string,
+  buyerId: string,
+): Promise<boolean> => {
+  const session = client.startSession();
+  let delivered = false;
+  try {
+    await session.withTransaction(async () => {
+      const ownerFilter = { $in: referenceValues(buyerId) };
+      const order = await orderCollection.findOne(
+        {
+          _id: new ObjectId(id),
+          buyerId: ownerFilter,
+          status: 'shipped',
+          paymentStatus: 'paid',
+        },
+        { session },
+      );
+      if (!order) {
+        delivered = false;
+        return;
+      }
+
+      const now = new Date();
+      const result = await orderCollection.updateOne(
+        {
+          _id: order._id,
+          buyerId: ownerFilter,
+          status: 'shipped',
+          paymentStatus: 'paid',
+        },
+        {
+          $set: { status: 'delivered', updatedAt: now },
+          $push: {
+            timeline: { status: 'delivered', at: now, by: buyerId },
+          },
+        },
+        { session },
+      );
+      if (result.modifiedCount !== 1) {
+        delivered = false;
+        return;
+      }
+
+      await db.collection('notifications').insertOne(
+        {
+          userId: order.sellerId,
+          type: 'order_delivered',
+          title: 'Order delivered',
+          message: `Order ${order.orderNumber} was marked as delivered by the buyer.`,
+          link: '/dashboard/seller/sales',
+          isRead: false,
+          createdAt: now,
+        },
+        { session },
+      );
+      delivered = true;
+    });
+  } finally {
+    await session.endSession();
+  }
+  return delivered;
+};
+
 export default {
   findForBuyer,
   findForSeller,
@@ -178,4 +242,5 @@ export default {
   create,
   findUserById,
   markShipped,
+  markDelivered,
 };

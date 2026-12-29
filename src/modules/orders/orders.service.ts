@@ -211,10 +211,34 @@ const shipOrder = async (
   return { id, status: 'shipped' };
 };
 
+const deliverOrder = async (
+  user: AuthenticatedUser,
+  id: string,
+): Promise<{ id: string; status: 'delivered' }> => {
+  if (!canBuy(user)) {
+    throw ApiError.forbidden('A buyer account is required to confirm delivery.');
+  }
+  if (!ObjectId.isValid(id)) {
+    throw ApiError.notFound('Order not found.');
+  }
+  const order = await repository.findById(id);
+  if (!order || readReference(order.buyerId) !== user.id) {
+    throw ApiError.notFound('Order not found.');
+  }
+  if (order.status !== 'shipped' || order.paymentStatus !== 'paid') {
+    throw ApiError.conflict('Only paid, shipped orders can be marked delivered.');
+  }
+  if (!(await repository.markDelivered(id, user.id))) {
+    throw ApiError.conflict('This order can no longer be marked as delivered.');
+  }
+  return { id, status: 'delivered' };
+};
+
 export default {
   getMyOrders,
   getSellerSales,
   createOrder,
   getOrderById,
   shipOrder,
+  deliverOrder,
 };

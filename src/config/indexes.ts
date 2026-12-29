@@ -50,6 +50,13 @@ export async function ensureIndexes() {
     { name: 'unique_payment_gateway_ref', unique: true, sparse: true },
   );
 
+  const reviews = db.collection('reviews');
+  await reviews.createIndex(
+    { orderId: 1 },
+    { name: 'unique_review_per_order', unique: true },
+  );
+  await reviews.createIndex({ sellerId: 1, createdAt: -1 });
+
   await db.collection('sellerApplications').createIndex(
     { userId: 1 },
     {

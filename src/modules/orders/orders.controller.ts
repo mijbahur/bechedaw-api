@@ -152,4 +152,20 @@ const shipOrder = asyncHandler(async (req: Request, res: Response) => {
   res.json({ data: order });
 });
 
-export default { getMyOrders, getSellerSales, createOrder, getOrderById, shipOrder };
+const deliverOrder = asyncHandler(async (req: Request, res: Response) => {
+  const id = req.params.id;
+  if (typeof id !== 'string') {
+    throw ApiError.notFound('Order not found.');
+  }
+  const order = await ordersService.deliverOrder(getAuthenticatedUser(req), id);
+  res.json({ data: order });
+});
+
+export default {
+  getMyOrders,
+  getSellerSales,
+  createOrder,
+  getOrderById,
+  shipOrder,
+  deliverOrder,
+};
