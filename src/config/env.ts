@@ -46,10 +46,11 @@ export const env = {
   CLOUDINARY_API_SECRET: process.env.CLOUDINARY_API_SECRET?.trim() ?? '',
   CLOUDINARY_FOLDER: process.env.CLOUDINARY_FOLDER?.trim() || 'bechedaw',
   SSLCOMMERZ_STORE_ID: process.env.SSLCOMMERZ_STORE_ID?.trim() ?? '',
-  SSLCOMMERZ_STORE_PASSWORD:
-    process.env.SSLCOMMERZ_STORE_PASSWORD?.trim() ?? '',
+  SSLCOMMERZ_STORE_PASSWORD: process.env.SSLCOMMERZ_STORE_PASSWORD?.trim() ?? '',
   SSLCOMMERZ_STORE_IS_LIVE: sslCommerzIsLive === 'true',
   PUBLIC_API_URL: optionalUrl('PUBLIC_API_URL'),
   WEB_URL: optionalUrl('WEB_URL'),
   PORT: port,
+  GEMINI_API_KEY: process.env.GEMINI_API_KEY?.trim() ?? '',
+  GEMINI_AI_MODEL: process.env.GEMINI_AI_MODEL?.trim() ?? '',
 };

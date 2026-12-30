@@ -16,6 +16,7 @@ import { analyticsRouter } from '../modules/analytics/analytics.route.ts';
 import { wishlistsRouter } from '../modules/wishlists/wishlists.route.ts';
 import { adminRouter } from '../modules/admin/admin.route.ts';
 import { notificationsRouter } from '../modules/notifications/notifications.route.ts';
+import { aiRouter } from '../modules/ai/ai.route.ts';
 
 const router = Router()
 
@@ -32,6 +33,7 @@ router.use('/dashboard', analyticsRouter);
 router.use('/me/wishlist', wishlistsRouter);
 router.use('/notifications', notificationsRouter);
 router.use('/admin', adminRouter);
+router.use('/ai', aiRouter);
 
 
 export default router;
