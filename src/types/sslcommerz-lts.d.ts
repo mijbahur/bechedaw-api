@@ -1,9 +1,7 @@
 declare module 'sslcommerz-lts' {
-  type SSLCommerzInitData = Record<string, string | number>;
-
   export default class SSLCommerzPayment {
-    constructor(storeId: string, storePassword: string, live: boolean);
-    init(data: SSLCommerzInitData): Promise<unknown>;
-    validate(data: { val_id: string }): Promise<unknown>;
+    constructor(storeId: string, storePassword: string, live?: boolean);
+    init(data: object, url?: string | false, method?: string): Promise<unknown>;
+    validate(data: { val_id: string }, url?: string | false, method?: string): Promise<unknown>;
   }
 }

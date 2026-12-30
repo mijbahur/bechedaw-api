@@ -56,15 +56,17 @@ const getOrders = asyncHandler(async (req: Request, res: Response) => {
   const fromValue = readQueryString(req.query.from, 'from');
   const toValue = readQueryString(req.query.to, 'to');
   if (q && q.length > 100) throw ApiError.badRequest('Search text cannot exceed 100 characters.');
-  if (status && !orderStatuses.includes(status as (typeof orderStatuses)[number])) throw ApiError.badRequest('Choose a valid order status.');
-  if (paymentStatus && !paymentStatuses.includes(paymentStatus as (typeof paymentStatuses)[number])) throw ApiError.badRequest('Choose a valid payment status.');
+  const parsedStatus = orderStatuses.find((option) => option === status);
+  const parsedPaymentStatus = paymentStatuses.find((option) => option === paymentStatus);
+  if (status && !parsedStatus) throw ApiError.badRequest('Choose a valid order status.');
+  if (paymentStatus && !parsedPaymentStatus) throw ApiError.badRequest('Choose a valid payment status.');
   const from = fromValue ? new Date(fromValue) : undefined;
   const to = toValue ? new Date(toValue) : undefined;
   if ((from && !Number.isFinite(from.getTime())) || (to && !Number.isFinite(to.getTime()))) throw ApiError.badRequest('Choose valid dates.');
   const orders = await adminService.getAdminOrders(getAuthenticatedUser(req), {
     ...(q ? { q } : {}),
-    ...(status ? { status } : {}),
-    ...(paymentStatus ? { paymentStatus } : {}),
+    ...(parsedStatus ? { status: parsedStatus } : {}),
+    ...(parsedPaymentStatus ? { paymentStatus: parsedPaymentStatus } : {}),
     ...(from ? { from } : {}),
     ...(to ? { to } : {}),
     page: readInteger(readQueryString(req.query.page, 'page'), 'page', 1, 100000),
@@ -103,7 +105,7 @@ const getReviews = asyncHandler(async (req: Request, res: Response) => {
 });
 
 const deleteReview = asyncHandler(async (req: Request, res: Response) => {
-  await adminService.deleteAdminReview(getAuthenticatedUser(req), req.params.id);
+  await adminService.deleteAdminReview(getAuthenticatedUser(req), readRouteId(req, 'review'));
   res.json({ data: true });
 });
 
@@ -112,12 +114,12 @@ const updateCategory = asyncHandler(async (req: Request, res: Response) => {
   if (typeof name !== 'string' || !name.trim() || name.trim().length > 80 || typeof description !== 'string' || description.trim().length > 500 || typeof image !== 'string' || typeof isActive !== 'boolean') {
     throw ApiError.badRequest('Provide a category name, description, image URL, and visibility.');
   }
-  const category = await categoriesService.updateCategory(req.params.id, { name: name.trim(), description: description.trim(), image: image.trim(), isActive });
+  const category = await categoriesService.updateCategory(readRouteId(req, 'category'), { name: name.trim(), description: description.trim(), image: image.trim(), isActive });
   res.json({ data: category });
 });
 
 const deleteCategory = asyncHandler(async (req: Request, res: Response) => {
-  await categoriesService.deleteCategory(req.params.id);
+  await categoriesService.deleteCategory(readRouteId(req, 'category'));
   res.json({ data: true });
 });
 
@@ -180,6 +182,12 @@ function readUserId(req: Request): string {
   if (typeof id !== 'string') {
     throw ApiError.badRequest('Invalid user id.');
   }
+  return id;
+}
+
+function readRouteId(req: Request, name: string): string {
+  const { id } = req.params;
+  if (typeof id !== 'string') throw ApiError.badRequest(`Invalid ${name} id.`);
   return id;
 }
 

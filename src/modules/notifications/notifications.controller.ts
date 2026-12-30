@@ -31,7 +31,9 @@ const list = asyncHandler(async (req: Request, res: Response) => {
 });
 
 const markRead = asyncHandler(async (req: Request, res: Response) => {
-  await service.markRead(getAuthenticatedUser(req), req.params.id);
+  const id = req.params.id;
+  if (typeof id !== 'string') throw ApiError.badRequest('Invalid notification id.');
+  await service.markRead(getAuthenticatedUser(req), id);
   res.json({ data: true });
 });
 

@@ -2,7 +2,7 @@ import { ObjectId, type Document, type Filter } from 'mongodb';
 import { client, db } from '../../config/db.ts';
 import { ApiError } from '../../shared/api-error.ts';
 import type { Listing } from '../listings/listings.model.ts';
-import type { Order } from '../orders/orders.model.ts';
+import type { Order, OrderStatus, PaymentStatus as OrderPaymentStatus } from '../orders/orders.model.ts';
 import { paymentsCollection } from '../payment/payment.model.ts';
 import { reviewsCollection } from '../reviews/reviews.model.ts';
 import { notify } from '../../shared/notify.ts';
@@ -448,7 +448,7 @@ async function findSellerSales(sellerId: string): Promise<AdminSellerSale[]> {
   }));
 }
 
-async function findAdminOrders(filters: { q?: string; status?: string; paymentStatus?: string; from?: Date; to?: Date; page: number; limit: number }) {
+async function findAdminOrders(filters: { q?: string; status?: OrderStatus; paymentStatus?: OrderPaymentStatus; from?: Date; to?: Date; page: number; limit: number }) {
   const query: Filter<Order> = {};
   if (filters.status) query.status = filters.status;
   if (filters.paymentStatus) query.paymentStatus = filters.paymentStatus;
@@ -531,10 +531,10 @@ async function deleteAdminReview(id: string) {
       if (!review) return;
       await reviewsCollection.deleteOne({ _id: review._id }, { session });
       const [rating] = await reviewsCollection.aggregate<{ average: number; count: number }>([
-        { $match: { sellerId: { $in: referenceValues(review.sellerId) } } },
+        { $match: { sellerId: { $in: referenceValues(review.sellerId.toString()) } } },
         { $group: { _id: null, average: { $avg: '$rating' }, count: { $sum: 1 } } },
       ], { session }).toArray();
-      await usersCollection.updateOne({ _id: { $in: referenceValues(review.sellerId) } }, { $set: { ratingAvg: rating?.average ?? 0, ratingCount: rating?.count ?? 0 } }, { session });
+      await usersCollection.updateOne({ _id: { $in: referenceValues(review.sellerId.toString()) } }, { $set: { ratingAvg: rating?.average ?? 0, ratingCount: rating?.count ?? 0 } }, { session });
       deleted = true;
     });
   } finally { await session.endSession(); }

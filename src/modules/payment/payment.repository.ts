@@ -253,8 +253,8 @@ async function complete(
         { session },
       );
 
-      await Promise.all(
-        [
+      await Promise.all([
+        notify(
           {
             userId: order.buyerId,
             type: 'payment_success',
@@ -264,6 +264,9 @@ async function complete(
             isRead: false,
             createdAt: now,
           },
+          session,
+        ),
+        notify(
           {
             userId: order.sellerId,
             type: 'order_placed',
@@ -273,8 +276,9 @@ async function complete(
             isRead: false,
             createdAt: now,
           },
-        ].map((notification) => notify(notification, session)),
-      );
+          session,
+        ),
+      ]);
       result = { orderId: id, status: 'paid' };
     });
   } finally {

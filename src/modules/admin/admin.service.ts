@@ -2,6 +2,7 @@ import { ObjectId } from 'mongodb';
 import type { AuthenticatedUser } from '../../middleware/require-auth.ts';
 import { createPrivateDocumentUrl } from '../../config/cloudinary.ts';
 import { ApiError } from '../../shared/api-error.ts';
+import type { OrderStatus, PaymentStatus } from '../orders/orders.model.ts';
 import type {
   AdminApplicationDetails,
   AdminApplicationListItem,
@@ -236,7 +237,7 @@ async function getSellerSales(
   return repository.findSellerSales(sellerId);
 }
 
-async function getAdminOrders(actor: AuthenticatedUser, filters: { q?: string; status?: string; paymentStatus?: string; from?: Date; to?: Date; page: number; limit: number }) {
+async function getAdminOrders(actor: AuthenticatedUser, filters: { q?: string; status?: OrderStatus; paymentStatus?: PaymentStatus; from?: Date; to?: Date; page: number; limit: number }) {
   assertAdmin(actor);
   const result = await repository.findAdminOrders(filters);
   return {
