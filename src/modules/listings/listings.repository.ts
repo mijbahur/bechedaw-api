@@ -1,4 +1,4 @@
-import { ObjectId, type Filter } from 'mongodb';
+import { ObjectId, type Filter, type WithId } from 'mongodb';
 import { db } from '../../config/db.ts';
 import { categoryCollection } from '../categories/categories.model.ts';
 import { ApiError } from '../../shared/api-error.ts';
@@ -14,6 +14,7 @@ import {
   type ListingSearchFilters,
   type ListingSort,
   type ListingsPage,
+  type PublicListingCard,
   type PublicListingDetails,
   type ListingStatus,
   type SellerListingsPage,
@@ -108,6 +109,48 @@ function escapeRegExp(value: string) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+const mapPublicListingCards = async (
+  listings: WithId<Listing>[],
+): Promise<PublicListingCard[]> => {
+  const categories = await categoryCollection
+    .find({ _id: { $in: listings.map((listing) => listing.categoryId) } })
+    .toArray();
+  const categoryNames = new Map(
+    categories.map((category) => [category._id?.toHexString(), category.name]),
+  );
+
+  return listings.map((listing) => {
+    const image = listing.images[0]?.url;
+    const categoryName = categoryNames.get(listing.categoryId.toHexString());
+    if (!image || !categoryName) {
+      throw new ApiError(
+        500,
+        'INTERNAL',
+        'Listing details are incomplete in the database.',
+      );
+    }
+    return {
+      id: listing._id.toHexString(),
+      title: listing.title,
+      description: listing.description,
+      image,
+      price: listing.price,
+      categoryName,
+      condition: listing.condition,
+      location: listing.location,
+    };
+  });
+};
+
+const findFeatured = async (limit: number): Promise<PublicListingCard[]> => {
+  const listings = await listingCollection
+    .find({ status: 'approved', deletedAt: null, isFeatured: true })
+    .sort({ createdAt: -1 })
+    .limit(limit)
+    .toArray();
+  return mapPublicListingCards(listings);
+};
+
 const findMany = async (
   filters: ListingSearchFilters,
 ): Promise<ListingsPage> => {
@@ -164,34 +207,7 @@ const findMany = async (
       .limit(filters.limit)
       .toArray(),
   ]);
-  const categories = await categoryCollection
-    .find({ _id: { $in: listings.map((listing) => listing.categoryId) } })
-    .toArray();
-  const categoryNames = new Map(
-    categories.map((category) => [category._id?.toHexString(), category.name]),
-  );
-
-  const data = listings.map((listing) => {
-    const image = listing.images[0]?.url;
-    const categoryName = categoryNames.get(listing.categoryId.toHexString());
-    if (!image || !categoryName) {
-      throw new ApiError(
-        500,
-        'INTERNAL',
-        'Listing details are incomplete in the database.',
-      );
-    }
-    return {
-      id: listing._id.toHexString(),
-      title: listing.title,
-      description: listing.description,
-      image,
-      price: listing.price,
-      categoryName,
-      condition: listing.condition,
-      location: listing.location,
-    };
-  });
+  const data = await mapPublicListingCards(listings);
 
   return {
     data,
@@ -526,6 +542,7 @@ const notifySeller = (notification: {
 export default {
   create,
   findApprovedById,
+  findFeatured,
   findMany,
   findForSeller,
   findOwnedById,

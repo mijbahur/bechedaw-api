@@ -181,6 +181,8 @@ const getListingById = async (id: string): Promise<PublicListingDetails> => {
   return listing;
 };
 
+const getFeaturedListings = () => repository.findFeatured(8);
+
 const getListings = (filters: ListingSearchFilters) =>
   repository.findMany(filters);
 
@@ -326,6 +328,7 @@ export default {
   updateSellerListing,
   deleteSellerListing,
   getListingById,
+  getFeaturedListings,
   getListings,
   getSellerListings,
   getAdminListings,

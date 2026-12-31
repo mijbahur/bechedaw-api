@@ -6,6 +6,7 @@ export const listingsRouter = express.Router();
 export const sellerListingsRouter = express.Router();
 
 listingsRouter.get('/', listingsController.getAllListings);
+listingsRouter.get('/featured', listingsController.getFeaturedListings);
 listingsRouter.get('/:id', listingsController.getListingById);
 listingsRouter.post(
   '/',

@@ -120,6 +120,11 @@ function parseSearchFilters(query: Request['query']): ListingSearchFilters {
     };
 }
 
+const getFeaturedListings = asyncHandler(async (_req: Request, res: Response) => {
+    const listings = await listingsService.getFeaturedListings();
+    res.json({ data: listings });
+});
+
 const getAllListings = asyncHandler(async (req: Request, res: Response) => {
     const listings = await listingsService.getListings(
         parseSearchFilters(req.query),
@@ -279,6 +284,7 @@ const deleteSellerListing = asyncHandler(async (req: Request, res: Response) => 
 
 export default {
     createListing,
+    getFeaturedListings,
     getAllListings,
     getListingById,
     getSellerListings,

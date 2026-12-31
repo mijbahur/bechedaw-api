@@ -45,6 +45,30 @@ export function getUserUploadKey(userId: string) {
   return createHash('sha256').update(userId).digest('hex').slice(0, 24);
 }
 
+export function validateProfileImageUrl(userId: string, value: string) {
+  const { cloudName } = getCloudinaryCredentials();
+  const uploadKey = getUserUploadKey(userId);
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    throw ApiError.badRequest('The profile image URL is invalid.');
+  }
+
+  if (
+    url.protocol !== 'https:' ||
+    url.hostname !== 'res.cloudinary.com' ||
+    !url.pathname.startsWith(`/${cloudName}/image/upload/`) ||
+    !url.pathname.includes(`/profile/${uploadKey}/`)
+  ) {
+    throw ApiError.badRequest(
+      'Upload a profile image using the provided upload signature.',
+    );
+  }
+
+  return url.toString();
+}
+
 export function createSignedUpload(
   userId: string,
   kind: UploadKind,
